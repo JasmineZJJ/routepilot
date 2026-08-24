@@ -54,3 +54,5 @@ Root directory: leave blank.
 4. Cloudflare rebuilds all shop pages automatically.
 
 Only edit the master website inside `template/`.
+
+Cloudflare deployment test
