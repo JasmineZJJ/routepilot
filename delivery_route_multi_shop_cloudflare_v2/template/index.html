@@ -47,6 +47,22 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .lang-switch{display:flex;gap:4px;background:#eef1f4;padding:4px;border-radius:999px}
 .lang-btn{border:0;background:transparent;padding:8px 12px;border-radius:999px;font-weight:900}
 .lang-btn.active{background:#fff;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+
+.btn-finish-small{
+  width:auto;
+  min-width:140px;
+  padding:10px 18px;
+  margin:14px auto 0;
+  display:block;
+  border:0;
+  border-radius:12px;
+  background:#111;
+  color:#fff;
+  font-size:13px;
+  font-weight:800;
+  cursor:pointer;
+}
+
 </style>
 </head>
 <body>
@@ -182,9 +198,9 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
   <div class="next-title" data-i18n="returnTo">RETURN TO</div>
   <div id="returnShopCode" class="next-code">—</div>
-  <button id="returnNavBtn" class="btn-main"><span data-i18n="navigateBack">NAVIGATE BACK TO SHOP</span></button>
+  <button id="returnNavBtn" class="btn-ok"><span data-i18n="navigateBack">NAVIGATE BACK TO SHOP</span></button>
   <div class="spacer8"></div>
-  <button id="finishRunBtn" class="btn-ok"><span data-i18n="finishRun">✓ FINISH RUN</span></button>
+  <button id="finishRunBtn" class="btn-finish-small"><span data-i18n="finishRun">✓ FINISH RUN</span></button>
   <div class="hint" data-i18n="finishHint">Finish the run after you have started navigation or arrived back at the shop.</div>
 </div>
 
