@@ -57,7 +57,8 @@ def main():
         if not sid:
             continue
 
-        out=BUILDS/sid
+        site_name=row["site_name"].strip()
+        out=BUILDS/site_name
         shutil.copytree(TEMPLATE,out)
 
         vals={
@@ -84,7 +85,7 @@ def main():
     cards=[]
     for shop in generated:
         cards.append(
-            f'<a class="shop" href="/{shop["SHOP_ID"]}/">'
+            f'<a class="shop" href="/{shop["SITE_NAME"]}/">'
             f'<strong>{shop["SHOP_NAME"]}</strong>'
             f'<span>{shop["SHOP_ID"]} · {shop["SHOP_EIRCODE"]}</span>'
             f'</a>'
