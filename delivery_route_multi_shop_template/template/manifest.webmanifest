@@ -1,0 +1,9 @@
+{
+  "name": "Delivery Route",
+  "short_name": "Delivery Route",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f6f7",
+  "theme_color": "#ffffff",
+  "icons": []
+}
