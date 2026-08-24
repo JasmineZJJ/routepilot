@@ -1,0 +1,3 @@
+window.DELIVERY_CONFIG = {
+  GOOGLE_MAPS_API_KEY: "{{GOOGLE_API_KEY}}"
+};
