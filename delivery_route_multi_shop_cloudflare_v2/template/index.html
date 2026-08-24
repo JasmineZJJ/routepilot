@@ -51,9 +51,16 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </head>
 <body>
 <main class="app">
+<div class="topbar">
+  <div class="shop-brand">{{SHOP_NAME}}</div>
+  <div class="lang-switch" aria-label="Language">
+    <button id="langEnBtn" class="lang-btn active" type="button">EN</button>
+    <button id="langZhBtn" class="lang-btn" type="button">中文</button>
+  </div>
+</div>
 <section id="setupView">
 <h1 data-i18n="title">Route Pilot</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
-<div class="sub">Enter a batch of Eircodes, then plan the fastest delivery run.</div>
+<div class="sub" data-i18n="setupSub">Enter a batch of Eircodes, then plan the fastest delivery run.</div>
 <div style="margin:10px 0 18px">
   <a href="help.html" target="_blank" rel="noopener" style="font-weight:900;text-decoration:underline"><span data-i18n="howToUse">HOW TO USE</span></a>
 </div>
@@ -79,7 +86,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 
 <div class="card">
 <div id="waitingCount" class="count">ORDERS WAITING: 0</div>
-<div id="orderList"></div><div id="emptyHint" class="hint">No orders added yet.</div>
+<div id="orderList"></div><div id="emptyHint" class="hint" data-i18n="emptyOrders">No orders added yet.</div>
 </div>
 
 <div class="card">
@@ -195,9 +202,9 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <script>
 const UI_TEXT={
   en:{
-    title:"Route Pilot",howToUse:"HOW TO USE",startFrom:"START FROM",fixedShop:"Fixed shop location.",
+    title:"Route Pilot",howToUse:"HOW TO USE",setupSub:"Enter a batch of Eircodes, then plan the fastest delivery run.",startFrom:"START FROM",fixedShop:"Fixed shop location.",
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
-    orderHint:"Each Eircode gets a permanent order number automatically.",
+    orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
     quickCheck:"Quick check: Match each order number and Eircode with the food order before planning.",
     plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",history:"HISTORY",
     clearHistory:"CLEAR HISTORY",historyDetail:"HISTORY DETAIL",closeHistory:"CLOSE HISTORY",
@@ -216,9 +223,9 @@ const UI_TEXT={
     cancel:"CANCEL",save:"SAVE"
   },
   zh:{
-    title:"Route Pilot",howToUse:"使用说明",startFrom:"出发店铺",fixedShop:"固定店铺地址",
+    title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
-    orderHint:"每个 Eircode 会自动分配一个固定订单编号。",
+    orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
     quickCheck:"规划前快速核对订单编号和餐单上的 Eircode。",
     plan:"规划配送路线",clearOrders:"清空待送订单",history:"当天记录",
     clearHistory:"清空记录",historyDetail:"配送记录详情",closeHistory:"关闭记录",
@@ -251,8 +258,8 @@ function applyLanguage(lang){
 }
 document.addEventListener("DOMContentLoaded",()=>{
   applyLanguage(currentLang());
-  document.getElementById("langEnBtn")?.addEventListener("click",()=>applyLanguage("en"));
-  document.getElementById("langZhBtn")?.addEventListener("click",()=>applyLanguage("zh"));
+  document.getElementById("langEnBtn")?.addEventListener("click",()=>{applyLanguage("en"); if(typeof renderOrders==="function")renderOrders(); if(typeof renderDelivery==="function" && !document.getElementById("deliveryView")?.classList.contains("hidden"))renderDelivery();});
+  document.getElementById("langZhBtn")?.addEventListener("click",()=>{applyLanguage("zh"); if(typeof renderOrders==="function")renderOrders(); if(typeof renderDelivery==="function" && !document.getElementById("deliveryView")?.classList.contains("hidden"))renderDelivery();});
 });
 </script>
 <script>
@@ -321,7 +328,7 @@ function renderStart(){ startPoint="{{SHOP_EIRCODE}}"; }
 
 
 function renderOrders(){
-  $("waitingCount").textContent=`ORDERS WAITING: ${orders.length}`;
+  $("waitingCount").textContent=`${t("ordersWaiting")}: ${orders.length}`;
   $("emptyHint").classList.toggle("hidden",orders.length>0);
   $("orderList").innerHTML="";
   orders.forEach((order,i)=>{
