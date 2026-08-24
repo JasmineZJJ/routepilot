@@ -98,6 +98,13 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 
 <div class="card">
+  <button id="homeReturnBtn" class="btn-light">
+    <span data-i18n="homeReturn">NAVIGATE BACK TO SHOP</span>
+  </button>
+  <div class="hint" data-i18n="homeReturnHint">Use this anytime you need to navigate back to the shop.</div>
+</div>
+
+<div class="card">
 <div class="count"><span data-i18n="history">HISTORY</span></div>
 <div id="historyList"></div>
 <div id="historyEmpty" class="hint" data-i18n="historyEmpty">Today's completed runs will appear here automatically.</div>
@@ -216,7 +223,7 @@ const UI_TEXT={
     allDelivered:"✓ ALL DELIVERED",
     fullRouteHint:"Use Full Route only as an overview. For normal delivery, confirm each order above.",
     undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",
-    returnTitle:"Return to Shop",returnSub:"All deliveries are complete. Navigate back to the shop.",
+    homeReturn:"NAVIGATE BACK TO SHOP",homeReturnHint:"Use this anytime you need to navigate back to the shop.",returnTitle:"Return to Shop",returnSub:"All deliveries are complete. Navigate back to the shop.",
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
     undoLast:"↶ UNDO LAST DELIVERY",editSub:"Check the Eircode on the food order, then save.",
@@ -236,7 +243,7 @@ const UI_TEXT={
     deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",
     allDelivered:"✓ 全部送达",fullRouteHint:"完整路线仅用于查看。正常配送请按上方逐单确认。",
     undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",
-    returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
+    homeReturn:"导航回店",homeReturnHint:"需要回店时可以随时点击这里导航。",returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
     undoLast:"↶ 撤销上一单",editSub:"核对餐单上的 Eircode，修改后保存。",
@@ -895,6 +902,12 @@ $("singleNavBtn").onclick=()=>{const r=remaining();if(r.length)window.location.h
 $("deliveredBtn").onclick=()=>{const r=remaining();if(!r.length)return;completed.push(r[0].id);save();renderDelivery()};
 $("undoBtn").onclick=()=>{if(!completed.length)return msg("deliveryMessage","Nothing to undo.","info");completed.pop();save();renderDelivery()};
 $("editBtn").onclick=showSetup;
+if($("homeReturnBtn")){
+  $("homeReturnBtn").onclick=()=>{
+    window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("{{SHOP_EIRCODE}}, Ireland")}&travelmode=driving&dir_action=navigate`;
+  };
+}
+
 if($("returnNavBtn")){
   $("returnNavBtn").onclick=()=>{
     window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("{{SHOP_EIRCODE}}, Ireland")}&travelmode=driving&dir_action=navigate`;
