@@ -247,13 +247,13 @@ const K_ORDERS=deviceKey("eir_orders_v25");
 const K_ROUTE=deviceKey("eir_route_v25");
 const K_COMPLETED=deviceKey("eir_completed_v25");
 const K_START=deviceKey("eir_return_shop_v25");
-const K_<span data-i18n="history">HISTORY</span>=deviceKey("eir_history_v25");
+const K_HISTORY=deviceKey("eir_history_v25");
 const K_BATCH=deviceKey("eir_active_batch_v25");
 let orders=JSON.parse(localStorage.getItem(K_ORDERS)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
 let route=JSON.parse(localStorage.getItem(K_ROUTE)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
 let completed=JSON.parse(localStorage.getItem(K_COMPLETED)||"[]");
 let startPoint="{{SHOP_EIRCODE}}";
-let history=JSON.parse(localStorage.getItem(K_<span data-i18n="history">HISTORY</span>)||"[]");
+let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
 let googleApiKey=(window.DELIVERY_CONFIG?.GOOGLE_MAPS_API_KEY||"").trim();
@@ -265,7 +265,7 @@ function save(){
   localStorage.setItem(K_ROUTE,JSON.stringify(route));
   localStorage.setItem(K_COMPLETED,JSON.stringify(completed));
   localStorage.setItem(K_START,"{{SHOP_EIRCODE}}");
-  localStorage.setItem(K_<span data-i18n="history">HISTORY</span>,JSON.stringify(history));
+  localStorage.setItem(K_HISTORY,JSON.stringify(history));
   localStorage.setItem(K_BATCH,JSON.stringify(activeBatch));
 }
 function norm(raw){const c=(raw||"").toUpperCase().replace(/[^A-Z0-9]/g,"");return c.length<=3?c:c.slice(0,3)+" "+c.slice(3,7)}
