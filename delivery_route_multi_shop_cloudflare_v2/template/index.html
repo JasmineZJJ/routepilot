@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#ffffff"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
-<meta name="apple-mobile-web-app-title" content="Delivery Route"/>
+<meta name="apple-mobile-web-app-title" content="Route Pilot"/>
 <link rel="manifest" href="manifest.webmanifest"/>
-<title>{{SHOP_NAME}} · Delivery Route</title>
+<title>{{SHOP_NAME}} · Route Pilot</title>
 <style>
 :root{--bg:#f5f6f7;--card:#fff;--text:#111;--muted:#6b7280;--line:#d9dde3;--primary:#111;--ok:#16803a;--danger:#b42318;--shadow:0 3px 14px rgba(0,0,0,.08);--radius:20px}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased}
@@ -52,7 +52,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <body>
 <main class="app">
 <section id="setupView">
-<h1>Delivery Route</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
+<h1 data-i18n="title">Route Pilot</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
 <div class="sub">Enter a batch of Eircodes, then plan the fastest delivery run.</div>
 <div style="margin:10px 0 18px">
   <a href="help.html" target="_blank" rel="noopener" style="font-weight:900;text-decoration:underline"><span data-i18n="howToUse">HOW TO USE</span></a>
@@ -62,7 +62,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
 <label class="label"><span data-i18n="startFrom">START FROM</span></label>
 <div class="order-code">{{SHOP_EIRCODE}}</div>
-<div class="hint">Fixed shop location.</div>
+<div class="hint" data-i18n="fixedShop">Fixed shop location.</div>
 </div>
 
 
@@ -74,7 +74,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="spacer8"></div>
 <button id="addBtn" class="btn-main">＋ <span data-i18n="addOrder">ADD ORDER</span></button>
 <div id="inputMessage" class="message"></div>
-<div class="hint">Each Eircode gets a permanent order number automatically.</div>
+<div class="hint" data-i18n="orderHint">Each Eircode gets a permanent order number automatically.</div>
 </div>
 
 <div class="card">
@@ -83,7 +83,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 
 <div class="card">
-<div class="hint" style="margin-bottom:12px"><strong>Quick check:</strong> Match each # number and Eircode with the food order before planning.</div>
+<div class="hint" style="margin-bottom:12px" data-i18n="quickCheck">Quick check: Match each order number and Eircode with the food order before planning.</div>
 <button id="startBtn" class="btn-ok"><span data-i18n="plan">PLAN FASTEST DELIVERY</span></button>
 <div class="spacer8"></div>
 <button id="clearBtn" class="btn-danger"><span data-i18n="clearOrders">CLEAR WAITING ORDERS</span></button>
@@ -93,26 +93,26 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
 <div class="count"><span data-i18n="history">HISTORY</span></div>
 <div id="historyList"></div>
-<div id="historyEmpty" class="hint">Today's completed runs will appear here automatically.</div>
+<div id="historyEmpty" class="hint" data-i18n="historyEmpty">Today's completed runs will appear here automatically.</div>
 <div class="spacer8"></div>
-<button id="clearHistoryBtn" class="btn-danger">CLEAR <span data-i18n="history">HISTORY</span></button>
+<button id="clearHistoryBtn" class="btn-danger"><span data-i18n="clearHistory">CLEAR HISTORY</span></button>
 </div>
 <div id="historyDetailCard" class="card hidden">
-<div class="count"><span data-i18n="history">HISTORY</span> DETAIL</div>
-<div class="next-title">START</div>
+<div class="count"><span data-i18n="historyDetail">HISTORY DETAIL</span></div>
+<div class="next-title" data-i18n="startLabel">START</div>
 <div id="historyDetailStart" class="order-code" style="margin-bottom:12px"></div>
 <div class="next-title"><span data-i18n="deliveryOrder">DELIVERY ORDER</span></div>
 <ol id="historyDetailRoute" class="history-detail-route"></ol>
 <div id="historyDetailMeta" class="meta"></div>
 <button id="historyMapBtn" class="btn-main">OPEN THIS ROUTE IN GOOGLE MAPS</button>
 <div class="spacer8"></div>
-<button id="historyCloseBtn" class="btn-light">CLOSE <span data-i18n="history">HISTORY</span></button>
+<button id="historyCloseBtn" class="btn-light"><span data-i18n="closeHistory">CLOSE HISTORY</span></button>
 </div>
 </section>
 
 <section id="deliveryView" class="hidden">
-<h1>Delivery Route</h1>
-<div class="sub">Deliver one order at a time to reduce mix-ups.</div>
+<h1 data-i18n="title">Route Pilot</h1>
+<div class="sub" data-i18n="deliverySub">Deliver one order at a time to reduce mix-ups.</div>
 
 <div class="card">
   <div class="next-title"><span data-i18n="nextDelivery">NEXT DELIVERY</span></div>
@@ -131,7 +131,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 
 <div class="card">
-  <div class="next-title">START</div>
+  <div class="next-title" data-i18n="startLabel">START</div>
   <div id="activeStart" class="next-code" style="font-size:28px">Current location</div>
   <div class="next-title" style="margin-top:16px"><span data-i18n="deliveryOrder">DELIVERY ORDER</span></div>
   <ol id="routeList" class="route-list"></ol>
@@ -141,10 +141,10 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 
 <div class="card">
   <div class="next-title"><span data-i18n="fullRoute">FULL ROUTE</span></div>
-  <button id="openFullRouteBtn" class="btn-main">OPEN <span data-i18n="fullRoute">FULL ROUTE</span> IN GOOGLE MAPS</button>
+  <button id="openFullRouteBtn" class="btn-main"><span data-i18n="openFullRoute">OPEN FULL ROUTE IN GOOGLE MAPS</span></button>
   <div class="spacer8"></div>
   <button id="finishAllBtn" class="btn-light"><span data-i18n="allDelivered">✓ ALL DELIVERED</span></button>
-  <div class="hint">Use Full Route only as an overview. For normal delivery, confirm each order above.</div>
+  <div class="hint" data-i18n="fullRouteHint">Use Full Route only as an overview. For normal delivery, confirm each order above.</div>
 </div>
 
 <div class="card">
@@ -156,59 +156,103 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 </section>
 
-<div class="footer">Saved locally in this browser.</div>
+<div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 </main>
 
 
 <script src="config.js"></script>
 <section id="returnView" class="hidden">
 <h1><span data-i18n="returnTitle">Return to Shop</span></h1>
-<div class="sub">All deliveries are complete. Navigate back to the selected shop.</div>
+<div class="sub" data-i18n="returnSub">All deliveries are complete. Navigate back to the shop.</div>
 
 <div class="card">
-  <div class="next-title">RETURN TO</div>
+  <div class="next-title" data-i18n="returnTo">RETURN TO</div>
   <div id="returnShopCode" class="next-code">—</div>
   <button id="returnNavBtn" class="btn-main"><span data-i18n="navigateBack">NAVIGATE BACK TO SHOP</span></button>
   <div class="spacer8"></div>
   <button id="finishRunBtn" class="btn-ok"><span data-i18n="finishRun">✓ FINISH RUN</span></button>
-  <div class="hint">Finish the run after you have started navigation or arrived back at the shop.</div>
+  <div class="hint" data-i18n="finishHint">Finish the run after you have started navigation or arrived back at the shop.</div>
 </div>
 
 <div class="card">
-  <button id="returnUndoBtn" class="btn-light"><span data-i18n="undo">↶ UNDO</span> LAST DELIVERY</button>
+  <button id="returnUndoBtn" class="btn-light"><span data-i18n="undoLast">↶ UNDO LAST DELIVERY</span></button>
 </div>
 </section>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
   <div class="edit-box">
     <div id="editOrderTitle" class="edit-title">EDIT ORDER</div>
-    <div class="edit-sub">Check the Eircode on the food order, then save.</div>
+    <div class="edit-sub" data-i18n="editSub">Check the Eircode on the food order, then save.</div>
     <input id="editOrderInput" class="input" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="ENTER EIRCODE"/>
     <div id="editOrderError" class="message"></div>
     <div class="edit-actions">
-      <button id="cancelEditOrderBtn" class="btn-light">CANCEL</button>
-      <button id="saveEditOrderBtn" class="btn-ok">SAVE</button>
+      <button id="cancelEditOrderBtn" class="btn-light" data-i18n="cancel">CANCEL</button>
+      <button id="saveEditOrderBtn" class="btn-ok" data-i18n="save">SAVE</button>
     </div>
   </div>
 </div>
 
 <script>
 const UI_TEXT={
-en:{howToUse:"HOW TO USE",startFrom:"START FROM",deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",history:"HISTORY",clearHistory:"CLEAR HISTORY",nextDelivery:"NEXT DELIVERY",navigateOrder:"NAVIGATE TO THIS ORDER",editEircode:"EDIT EIRCODE",delivered:"✓ DELIVERED",nextAfter:"NEXT AFTER THIS",deliveryOrder:"DELIVERY ORDER",fullRoute:"FULL ROUTE",openFullRoute:"OPEN FULL ROUTE IN GOOGLE MAPS",allDelivered:"✓ ALL DELIVERED",undo:"↶ UNDO",editOrders:"EDIT ORDERS",returnTitle:"Return to Shop",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN"},
-zh:{howToUse:"使用说明",startFrom:"出发点",deliveryEircode:"配送 Eircode",addOrder:"添加订单",plan:"规划配送路线",clearOrders:"清空待送订单",history:"当天记录",clearHistory:"清空记录",nextDelivery:"下一单",navigateOrder:"导航到这一单",editEircode:"修改 Eircode",delivered:"✓ 已送达",nextAfter:"再下一单",deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",allDelivered:"✓ 全部送达",undo:"↶ 撤销",editOrders:"修改订单",returnTitle:"返回店铺",navigateBack:"导航回店",finishRun:"✓ 完成本次配送"}
+  en:{
+    title:"Route Pilot",howToUse:"HOW TO USE",startFrom:"START FROM",fixedShop:"Fixed shop location.",
+    deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
+    orderHint:"Each Eircode gets a permanent order number automatically.",
+    quickCheck:"Quick check: Match each order number and Eircode with the food order before planning.",
+    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",history:"HISTORY",
+    clearHistory:"CLEAR HISTORY",historyDetail:"HISTORY DETAIL",closeHistory:"CLOSE HISTORY",
+    historyEmpty:"Today's completed runs will appear here automatically.",
+    nextDelivery:"NEXT DELIVERY",deliverySub:"Deliver one order at a time to reduce mix-ups.",
+    navigateOrder:"NAVIGATE TO THIS ORDER",editEircode:"EDIT EIRCODE",delivered:"✓ DELIVERED",
+    nextAfter:"NEXT AFTER THIS",startLabel:"START",currentLocation:"Current location",
+    deliveryOrder:"DELIVERY ORDER",fullRoute:"FULL ROUTE",openFullRoute:"OPEN FULL ROUTE IN GOOGLE MAPS",
+    allDelivered:"✓ ALL DELIVERED",
+    fullRouteHint:"Use Full Route only as an overview. For normal delivery, confirm each order above.",
+    undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",
+    returnTitle:"Return to Shop",returnSub:"All deliveries are complete. Navigate back to the shop.",
+    returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
+    finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
+    undoLast:"↶ UNDO LAST DELIVERY",editSub:"Check the Eircode on the food order, then save.",
+    cancel:"CANCEL",save:"SAVE"
+  },
+  zh:{
+    title:"Route Pilot",howToUse:"使用说明",startFrom:"出发店铺",fixedShop:"固定店铺地址",
+    deliveryEircode:"配送 Eircode",addOrder:"添加订单",
+    orderHint:"每个 Eircode 会自动分配一个固定订单编号。",
+    quickCheck:"规划前快速核对订单编号和餐单上的 Eircode。",
+    plan:"规划配送路线",clearOrders:"清空待送订单",history:"当天记录",
+    clearHistory:"清空记录",historyDetail:"配送记录详情",closeHistory:"关闭记录",
+    historyEmpty:"今天完成的配送会显示在这里。",
+    nextDelivery:"下一单",deliverySub:"一单一单确认，减少送错餐。",
+    navigateOrder:"导航到这一单",editEircode:"修改 Eircode",delivered:"✓ 已送达",
+    nextAfter:"再下一单",startLabel:"出发点",currentLocation:"当前位置",
+    deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",
+    allDelivered:"✓ 全部送达",fullRouteHint:"完整路线仅用于查看。正常配送请按上方逐单确认。",
+    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",
+    returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
+    returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
+    finishHint:"开始回店导航或到店后，再结束本次配送。",
+    undoLast:"↶ 撤销上一单",editSub:"核对餐单上的 Eircode，修改后保存。",
+    cancel:"取消",save:"保存"
+  }
 };
+function currentLang(){return localStorage.getItem("delivery_route_lang")||"en"}
+function t(key){const l=currentLang();return UI_TEXT[l]?.[key]||UI_TEXT.en[key]||key}
 function applyLanguage(lang){
- if(!UI_TEXT[lang])lang="en";
- localStorage.setItem("delivery_route_lang",lang);
- document.querySelectorAll("[data-i18n]").forEach(el=>{const k=el.dataset.i18n;if(UI_TEXT[lang][k])el.textContent=UI_TEXT[lang][k]});
- document.getElementById("langEnBtn")?.classList.toggle("active",lang==="en");
- document.getElementById("langZhBtn")?.classList.toggle("active",lang==="zh");
+  if(!UI_TEXT[lang])lang="en";
+  localStorage.setItem("delivery_route_lang",lang);
+  document.documentElement.lang=lang==="zh"?"zh-CN":"en";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const key=el.dataset.i18n;
+    if(UI_TEXT[lang][key])el.textContent=UI_TEXT[lang][key];
+  });
+  document.getElementById("langEnBtn")?.classList.toggle("active",lang==="en");
+  document.getElementById("langZhBtn")?.classList.toggle("active",lang==="zh");
 }
 document.addEventListener("DOMContentLoaded",()=>{
- const saved=localStorage.getItem("delivery_route_lang")||"en";
- applyLanguage(saved);
- document.getElementById("langEnBtn")?.addEventListener("click",()=>applyLanguage("en"));
- document.getElementById("langZhBtn")?.addEventListener("click",()=>applyLanguage("zh"));
+  applyLanguage(currentLang());
+  document.getElementById("langEnBtn")?.addEventListener("click",()=>applyLanguage("en"));
+  document.getElementById("langZhBtn")?.addEventListener("click",()=>applyLanguage("zh"));
 });
 </script>
 <script>
@@ -309,7 +353,7 @@ function openOrderEditor(orderId,context="waiting"){
   if(!order)return;
   editingOrderId=orderId;
   editingContext=context;
-  $("editOrderTitle").textContent=`EDIT ORDER #${order.id}`;
+  $("editOrderTitle").textContent=currentLang()==="zh"?`修改订单 #${order.id}`:`EDIT ORDER #${order.id}`;
   $("editOrderInput").value=order.code;
   $("editOrderError").className="message";
   $("editOrderOverlay").classList.remove("hidden");
@@ -761,7 +805,7 @@ async function plan(){
     }else{
       msg("routeMessage","Route could not be calculated. Check the Eircodes and try again.","error");
     }
-  }finally{$("startBtn").disabled=false;$("startBtn").textContent="<span data-i18n="plan">PLAN FASTEST DELIVERY</span>"}
+  }finally{$("startBtn").disabled=false;$("startBtn").textContent=t("plan")}
 }
 $("startBtn").onclick=plan;
 
