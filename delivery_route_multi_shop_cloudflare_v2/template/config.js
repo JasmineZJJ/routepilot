@@ -1,3 +1,1 @@
-window.DELIVERY_CONFIG = {
-  GOOGLE_MAPS_API_KEY: "{{GOOGLE_API_KEY}}"
-};
+// Route Pilot backend version: no Google API key is stored in the frontend.
