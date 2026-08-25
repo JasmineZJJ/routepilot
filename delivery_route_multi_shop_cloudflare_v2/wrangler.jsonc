@@ -2,6 +2,13 @@
   "name": "routepilot",
   "main": "worker.js",
   "compatibility_date": "2026-08-25",
+
+  "secrets": {
+    "required": [
+      "GOOGLE_API_KEY_S0001"
+    ]
+  },
+
   "assets": {
     "directory": "./builds",
     "binding": "ASSETS",
