@@ -135,6 +135,19 @@ async function buildPlan(shop,apiKey,orders){
   };
 }
 
+
+function shopStatus(shopId,env){
+  const id=String(shopId||"").trim();
+  const shop=SHOPS[id];
+  return {
+    shopId:id,
+    exists:Boolean(shop),
+    status:shop?.status || null,
+    siteName:shop?.siteName || null,
+    secretConfigured:Boolean(shop && apiKeyForShop(env,id))
+  };
+}
+
 async function handlePlan(request,env){
   let payload;
   try{
@@ -146,7 +159,7 @@ async function handlePlan(request,env){
   const shopId=String(payload?.shopId||"").trim();
   const shop=SHOPS[shopId];
 
-  if(!shop)return json({code:"UNKNOWN_SHOP"},404);
+  if(!shop)return json({code:"UNKNOWN_SHOP",shopId,knownShopCount:Object.keys(SHOPS).length},404);
   if(shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
 
   // Same-origin browser check + shop-path check.
@@ -200,6 +213,14 @@ async function handlePlan(request,env){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+
+    if(url.pathname==="/api/shop-status"){
+      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
+      const shopId=url.searchParams.get("shopId")||"";
+      const status=shopStatus(shopId,env);
+      if(!status.exists)return json({...status,code:"UNKNOWN_SHOP"},404);
+      return json(status,200);
+    }
 
     if(url.pathname==="/api/plan"){
       if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
