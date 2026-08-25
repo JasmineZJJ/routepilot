@@ -190,7 +190,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </main>
 
 
-<script src="config.js"></script>
 <section id="returnView" class="hidden">
 <h1><span data-i18n="returnTitle">Return to Shop</span></h1>
 <div class="sub" data-i18n="returnSub">All deliveries are complete. Navigate back to the shop.</div>
@@ -330,8 +329,6 @@ let startPoint="{{SHOP_EIRCODE}}";
 let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
-let googleApiKey=(window.DELIVERY_CONFIG?.GOOGLE_MAPS_API_KEY||"").trim();
-let googleMapsLoadPromise=null;
 const $=id=>document.getElementById(id);
 
 function save(){
@@ -398,45 +395,46 @@ function closeOrderEditor(){
 $("editOrderInput").addEventListener("input",e=>{e.target.value=norm(e.target.value)});
 $("cancelEditOrderBtn").onclick=closeOrderEditor;
 
+
+async function requestBackendPlan(orderList){
+  const response=await fetch("/api/plan",{
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      shopId:"{{SHOP_ID}}",
+      orders:orderList.map(o=>({id:o.id,code:o.code}))
+    })
+  });
+
+  let data=null;
+  try{
+    data=await response.json();
+  }catch(e){
+    throw new Error("BACKEND_INVALID_RESPONSE");
+  }
+
+  if(!response.ok){
+    const err=new Error(data?.code || "BACKEND_ERROR");
+    err.badCodes=data?.badCodes || [];
+    err.detail=data?.detail || "";
+    throw err;
+  }
+
+  return data;
+}
+
 async function replanRemainingAfterEdit(){
   const left=remaining();
   if(!left.length){renderDelivery();return}
 
-  const startInfo=await resolveStartOrigin();
-  const remainingOrders=left.map(o=>o.code);
-  const orderByCode=Object.fromEntries(left.map(o=>[o.code,o]));
-  const sorted=[];
-  const legDetails=[];
-  let currentOrigin=startInfo.origin;
-  let currentLabel=startInfo.label;
-  let apiElements=0;
-
-  while(remainingOrders.length){
-    const candidates=await googleOneToMany(currentOrigin,remainingOrders);
-    apiElements+=remainingOrders.length;
-    const bad=candidates.filter(x=>x.seconds==null || x.condition!=="ROUTE_EXISTS");
-    if(bad.length){
-      const err=new Error("GOOGLE_ROUTE_MISSING");
-      err.badCodes=bad.map(x=>x.code);
-      throw err;
-    }
-    candidates.sort((a,b)=>a.seconds-b.seconds);
-    const chosen=candidates[0];
-    sorted.push(orderByCode[chosen.code]);
-    legDetails.push({
-      from:currentLabel,
-      code:chosen.code,
-      minutes:Math.max(1,Math.round(chosen.seconds/60)),
-      distanceKm:(chosen.distanceMeters/1000).toFixed(1)
-    });
-    currentOrigin=chosen.code;
-    currentLabel=chosen.code;
-    remainingOrders.splice(remainingOrders.indexOf(chosen.code),1);
-  }
-
+  const data=await requestBackendPlan(left);
   const doneOrders=route.filter(o=>completed.includes(o.id));
-  route=[...doneOrders,...sorted];
-  routeStats={...(routeStats||{}),method:"Route updated after Eircode edit",legDetails,apiElements};
+  const byId=Object.fromEntries(left.map(o=>[String(o.id),o]));
+  const planned=data.route.map(item=>byId[String(item.id)] || item);
+
+  route=[...doneOrders,...planned];
+  routeStats=data.routeStats || null;
+
   if(activeBatch){
     activeBatch.route=route.slice();
     activeBatch.routeStats=routeStats;
@@ -477,7 +475,7 @@ $("saveEditOrderBtn").onclick=async()=>{
     }catch(e){
       console.error(e);
       renderDelivery();
-      msg("deliveryMessage",`ORDER #${order.id} was updated, but the remaining route could not be recalculated. Check this Eircode.`,"error");
+      msg("deliveryMessage",`ORDER #${order.id} was updated, but the remaining route could not be recalculated. Check this Eircode and try again.`,"error");
     }
   }else{
     route=[];
@@ -599,148 +597,6 @@ $("addBtn").onclick=addOrder;
 $("clearBtn").onclick=()=>{orders=[];route=[];completed=[];activeBatch=null;save();renderOrders();msg("routeMessage","Waiting orders cleared.","info")};
 
 
-function loadGoogleMaps(){
-  if(window.google?.maps?.importLibrary)return Promise.resolve();
-  if(googleMapsLoadPromise)return googleMapsLoadPromise;
-  if(!googleApiKey)return Promise.reject(new Error("GOOGLE_KEY_MISSING"));
-
-  googleMapsLoadPromise=new Promise((resolve,reject)=>{
-    const callback="__deliveryGoogleReady_"+Date.now();
-    window[callback]=()=>{
-      try{delete window[callback]}catch(e){}
-      resolve();
-    };
-    const script=document.createElement("script");
-    script.async=true;
-    script.defer=true;
-    script.src=`https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(googleApiKey)}&v=weekly&callback=${callback}`;
-    script.onerror=()=>reject(new Error("GOOGLE_MAPS_LOAD_FAILED"));
-    document.head.appendChild(script);
-  });
-
-  return googleMapsLoadPromise;
-}
-
-async function googleOneToMany(origin, destinationCodes){
-  await loadGoogleMaps();
-
-  const {RouteMatrix}=await google.maps.importLibrary("routes");
-  const {UnitSystem}=await google.maps.importLibrary("core");
-
-  let originValue;
-
-  if(typeof origin === "string"){
-    originValue=`${origin}, Ireland`;
-  }else if(origin && Number.isFinite(Number(origin.lat)) && Number.isFinite(Number(origin.lng))){
-    originValue={
-      lat:Number(origin.lat),
-      lng:Number(origin.lng)
-    };
-  }else{
-    throw new Error("INVALID_LIVE_ORIGIN");
-  }
-
-  const response=await RouteMatrix.computeRouteMatrix({
-    origins:[originValue],
-    destinations:destinationCodes.map(c=>`${c}, Ireland`),
-    travelMode:"DRIVING",
-    units:UnitSystem.METRIC,
-    fields:["distanceMeters","durationMillis","condition"]
-  });
-
-  const rows=response?.matrix?.rows;
-  if(!rows || rows.length!==1)throw new Error("GOOGLE_MATRIX_FAILED");
-
-  const items=rows[0].items;
-  if(!items || items.length!==destinationCodes.length)throw new Error("GOOGLE_MATRIX_FAILED");
-
-  return items.map((item,i)=>({
-    code:destinationCodes[i],
-    seconds:item?.durationMillis!=null ? item.durationMillis/1000 : null,
-    distanceMeters:item?.distanceMeters??null,
-    condition:item?.condition??"UNKNOWN"
-  }));
-}
-
-async function geocode(code){
-  const q=encodeURIComponent(`${code}, Ireland`);
-  const r=await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=ie&q=${q}`,{headers:{"Accept":"application/json"}});
-  if(!r.ok)throw new Error("geocode");
-  const d=await r.json();if(!d.length)throw new Error(`Could not find ${code}`);
-  return [Number(d[0].lat),Number(d[0].lon)];
-}
-async function matrix(coords){
-  const c=coords.map(([lat,lon])=>`${lon},${lat}`).join(";");
-  const r=await fetch(`https://router.project-osrm.org/table/v1/driving/${c}?annotations=duration,distance`);
-  if(!r.ok)throw new Error("routing");
-  const d=await r.json();if(!d.durations||!d.distances)throw new Error("matrix");
-  return d;
-}
-
-function evaluate(order,dur){
-  let deliveryElapsed=0;
-  let sumArrival=0;
-
-  for(let i=0;i<order.length-1;i++){
-    deliveryElapsed += dur[order[i]][order[i+1]] ?? 1e12;
-    sumArrival += deliveryElapsed;
-  }
-
-  const n=Math.max(1,order.length-1);
-  const avgArrival=sumArrival/n;
-  const lastNode=order[order.length-1];
-  const returnToShop=dur[lastNode][0] ?? 1e12;
-  const roundTrip=deliveryElapsed+returnToShop;
-
-  return {
-    deliveryElapsed,
-    returnToShop,
-    roundTrip,
-    avgArrival
-  };
-}
-
-function greedy(dur){
-  // v13: STRICT SHOP-NEAREST-FIRST.
-  // Every delivery is ranked by estimated driving time directly from the selected shop.
-  // This guarantees that the order closest to the shop is delivered first.
-  const nodes=[...Array(dur.length).keys()].slice(1);
-
-  nodes.sort((a,b)=>{
-    const ta=dur[0][a] ?? Infinity;
-    const tb=dur[0][b] ?? Infinity;
-    return ta-tb;
-  });
-
-  return [0,...nodes];
-}
-
-
-
-function getCurrentPositionCoords(){
-  return new Promise((resolve,reject)=>{
-    if(!navigator.geolocation){
-      reject(new Error("GEOLOCATION_UNAVAILABLE"));
-      return;
-    }
-
-    navigator.geolocation.getCurrentPosition(
-      pos=>resolve({
-        lat:pos.coords.latitude,
-        lng:pos.coords.longitude
-      }),
-      ()=>reject(new Error("GEOLOCATION_DENIED")),
-      {
-        enableHighAccuracy:true,
-        timeout:15000,
-        maximumAge:30000
-      }
-    );
-  });
-}
-
-
-
 async function resolveStartOrigin(){
   return {
     origin:"{{SHOP_EIRCODE}}",
@@ -752,90 +608,50 @@ async function resolveStartOrigin(){
 async function plan(){
   startPoint="{{SHOP_EIRCODE}}";
   if(!orders.length)return msg("routeMessage","Add at least one order first.","error");
-  
-  $("startBtn").disabled=true;$("startBtn").textContent="PLANNING…";
+
+  $("startBtn").disabled=true;
+  $("startBtn").textContent=currentLang()==="zh"?"规划中…":"PLANNING…";
+
   try{
-    if(!googleApiKey)throw new Error("GOOGLE_KEY_MISSING");
+    const data=await requestBackendPlan(orders);
+    const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
+    route=data.route.map(item=>byId[String(item.id)] || item);
+    completed=[];
+    routeStats=data.routeStats || null;
 
-    const startInfo=await resolveStartOrigin();
-
-    const remainingOrders=orders.map(o=>o.code);
-    const orderByCode=Object.fromEntries(orders.map(o=>[o.code,o]));
-    const sorted=[];
-    const legDetails=[];
-    let currentOrigin=startInfo.origin;
-    let currentLabel=startInfo.label;
-    let apiElements=0;
-
-    while(remainingOrders.length){
-      const candidates=await googleOneToMany(currentOrigin,remainingOrders);
-      apiElements += remainingOrders.length;
-
-      const bad=candidates.filter(x=>x.seconds==null || x.condition!=="ROUTE_EXISTS");
-      if(bad.length){
-        const err=new Error("GOOGLE_ROUTE_MISSING");
-        err.badCodes=bad.map(x=>x.code);
-        throw err;
-      }
-
-      candidates.sort((a,b)=>a.seconds-b.seconds);
-      const chosen=candidates[0];
-
-      sorted.push(chosen);
-      legDetails.push({
-        from:currentLabel,
-        code:chosen.code,
-        minutes:Math.max(1,Math.round(chosen.seconds/60)),
-        distanceKm:(chosen.distanceMeters/1000).toFixed(1)
-      });
-
-      currentOrigin=chosen.code;
-      currentLabel=chosen.code;
-      remainingOrders.splice(remainingOrders.indexOf(chosen.code),1);
-    }
-
-    const codes=["Current location",...sorted.map(x=>x.code)];
-    const method="Live start · Google smart nearest-next";
-    route=sorted.map(x=>orderByCode[x.code]);completed=[];
-    routeStats={
-      deliveryMinutes:null,
-      returnMinutes:null,
-      roundTripMinutes:null,
-      avgDeliveryMinutes:null,
-      deliveryKm:null,
-      roundTripKm:null,
-      method,
-      legDetails,
-      apiElements
-    };
     activeBatch={
       startedAt:new Date().toISOString(),
-      start:startInfo.label,
-      mapsOrigin:startInfo.mapsOrigin,
+      start:"{{SHOP_EIRCODE}}",
+      mapsOrigin:"{{SHOP_EIRCODE}}",
       returnShop:"{{SHOP_EIRCODE}}",
       route:route.slice(),
       routeStats
     };
-    save();showDelivery();
+
+    save();
+    showDelivery();
   }catch(e){
     console.error(e);
-    if(e?.message==="INVALID_LIVE_ORIGIN"){
-      msg("routeMessage","Current location could not be converted into a valid Google Maps origin.","error");
-    }else if(e?.message==="CUSTOM_START_INVALID"){
-      msg("routeMessage","Enter a valid starting Eircode.","error");
-      $("customStartEircode").focus();
-    }else if(e?.message==="GOOGLE_KEY_MISSING"){
-      msg("routeMessage","Google routing is not configured. Add the API key to config.js before deploying.","error");
+
+    if(e?.message==="SHOP_INACTIVE"){
+      msg("routeMessage","This shop is currently inactive.","error");
+    }else if(e?.message==="API_KEY_MISSING"){
+      msg("routeMessage","Routing is not configured for this shop.","error");
     }else if(e?.message==="GOOGLE_ROUTE_MISSING" && e.badCodes?.length){
       const labels=e.badCodes.map(code=>{
         const o=orders.find(x=>x.code===code);
         return o?`ORDER #${o.id} · ${code}`:code;
       }).join(", ");
-      msg("routeMessage",`Check ${labels}. Google could not find a driving route for this Eircode.`,"error");
+      msg("routeMessage",`Check ${labels}. A driving route could not be found.`,"error");
+    }else if(e?.message==="RATE_LIMITED"){
+      msg("routeMessage","Too many route requests. Please try again shortly.","error");
     }else{
       msg("routeMessage","Route could not be calculated. Check the Eircodes and try again.","error");
     }
-  }finally{$("startBtn").disabled=false;$("startBtn").textContent=t("plan")}
+  }finally{
+    $("startBtn").disabled=false;
+    $("startBtn").textContent=t("plan");
+  }
 }
 $("startBtn").onclick=plan;
 
