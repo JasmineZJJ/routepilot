@@ -314,7 +314,8 @@ function getOrCreateDeviceId(){
 }
 
 const DEVICE_ID=getOrCreateDeviceId();
-const deviceKey=name=>`${name}::${DEVICE_ID}`;
+const SHOP_SCOPE="{{SHOP_ID}}";
+const deviceKey=name=>`${SHOP_SCOPE}::${name}::${DEVICE_ID}`;
 
 const K_ORDERS=deviceKey("eir_orders_v25");
 const K_ROUTE=deviceKey("eir_route_v25");
