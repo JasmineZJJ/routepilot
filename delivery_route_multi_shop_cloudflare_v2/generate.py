@@ -57,14 +57,17 @@ def main():
         if not sid:
             continue
 
-        out=BUILDS/sid
+        site_name=row["site_name"].strip()
+        if not site_name:
+            raise SystemExit(f"Missing site_name for {sid}")
+        out=BUILDS/site_name
         shutil.copytree(TEMPLATE,out)
 
         vals={
             "SHOP_ID":sid,
             "SHOP_NAME":row["shop_name"].strip(),
             "SHOP_EIRCODE":clean_eircode(row["eircode"]),
-            "SITE_NAME":row["site_name"].strip(),
+            "SITE_NAME":site_name,
             "GOOGLE_API_KEY":get_api_key(sid,keys),
         }
 
@@ -79,7 +82,7 @@ def main():
             sw.write_text(s,encoding="utf-8")
 
         generated.append(vals)
-        print(f"Generated {sid}: {vals['SHOP_NAME']} · {vals['SHOP_EIRCODE']}")
+        print(f"Generated {sid}: {vals['SHOP_NAME']} · {vals['SHOP_EIRCODE']} → /{site_name}/")
 
 
     # Generate private admin dashboard at /admin/
