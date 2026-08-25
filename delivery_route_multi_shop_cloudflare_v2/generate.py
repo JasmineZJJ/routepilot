@@ -31,6 +31,8 @@ def main():
 
     shops=[]
     active_count=0
+    seen_shop_ids=set()
+    seen_site_names=set()
 
     for row in rows:
         sid=row.get("shop_id","").strip()
@@ -40,6 +42,16 @@ def main():
         site_name=row.get("site_name","").strip()
         if not site_name:
             raise SystemExit(f"Missing site_name for {sid}")
+
+        if sid in seen_shop_ids:
+            raise SystemExit(f"Duplicate shop_id in shops.csv: {sid}")
+        if site_name in seen_site_names:
+            raise SystemExit(f"Duplicate site_name in shops.csv: {site_name}")
+        seen_shop_ids.add(sid)
+        seen_site_names.add(site_name)
+
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*",site_name):
+            raise SystemExit(f"Invalid site_name for {sid}: {site_name}. Use letters, numbers, hyphens or underscores only.")
 
         status=(row.get("status") or "active").strip().lower()
         if status not in {"active","inactive"}:
@@ -91,6 +103,22 @@ def main():
     registry_js="export const SHOPS = Object.freeze(" + json.dumps(worker_registry,ensure_ascii=False,separators=(",",":")) + ");\n"
     (ROOT/"worker-shop-config.js").write_text(registry_js,encoding="utf-8")
     print(f"Generated Worker shop registry with {len(worker_registry)} shop(s)")
+
+    expected_ids={shop["SHOP_ID"] for shop in shops}
+    generated_ids=set(worker_registry.keys())
+    if expected_ids != generated_ids:
+        missing=sorted(expected_ids-generated_ids)
+        extra=sorted(generated_ids-expected_ids)
+        raise SystemExit(f"Worker registry mismatch. Missing={missing} Extra={extra}")
+
+    # Validate that the generated registry file can be read back and contains every Shop ID.
+    registry_path=ROOT/"worker-shop-config.js"
+    registry_text=registry_path.read_text(encoding="utf-8")
+    for shop_id in sorted(expected_ids):
+        if json.dumps(shop_id) not in registry_text:
+            raise SystemExit(f"Generated worker-shop-config.js is missing {shop_id}")
+
+    print("Worker registry validation passed: " + ", ".join(sorted(expected_ids)))
 
     # Generate private admin dashboard at /admin/
     admin_dir=BUILDS/"admin"
