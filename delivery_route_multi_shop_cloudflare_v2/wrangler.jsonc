@@ -1,8 +1,10 @@
 {
   "name": "routepilot",
-  "compatibility_date": "2026-08-24",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-25",
   "assets": {
     "directory": "./builds",
+    "binding": "ASSETS",
     "html_handling": "auto-trailing-slash"
   }
 }
