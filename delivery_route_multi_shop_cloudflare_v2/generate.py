@@ -10,27 +10,6 @@ def clean_eircode(value):
     raw="".join(ch for ch in value.upper() if ch.isalnum())
     return raw[:3]+" "+raw[3:] if len(raw)==7 else value.strip().upper()
 
-def load_api_keys():
-    raw=os.environ.get("SHOP_API_KEYS_JSON","").strip()
-    if not raw:
-        return {}
-    try:
-        data=json.loads(raw)
-    except json.JSONDecodeError as e:
-        raise SystemExit(f"SHOP_API_KEYS_JSON is invalid JSON: {e}")
-    if not isinstance(data,dict):
-        raise SystemExit("SHOP_API_KEYS_JSON must be a JSON object")
-    return {str(k):str(v) for k,v in data.items()}
-
-def get_api_key(shop_id, mapping):
-    if shop_id in mapping and mapping[shop_id].strip():
-        return mapping[shop_id].strip()
-    name=f"GOOGLE_API_KEY_{shop_id}"
-    value=os.environ.get(name,"").strip()
-    if value:
-        return value
-    raise SystemExit(f"No API key found for {shop_id}. Add it to SHOP_API_KEYS_JSON or set {name}.")
-
 def replace_tokens(path, vals):
     try:
         text=path.read_text(encoding="utf-8")
@@ -43,7 +22,6 @@ def replace_tokens(path, vals):
 def main():
     if not SHOPS.exists():
         raise SystemExit("shops.csv not found")
-    keys=load_api_keys()
     if BUILDS.exists():
         shutil.rmtree(BUILDS)
     BUILDS.mkdir()
@@ -82,7 +60,6 @@ def main():
             continue
 
         vals=dict(shop)
-        vals["GOOGLE_API_KEY"]=get_api_key(sid,keys)
 
         out=BUILDS/site_name
         shutil.copytree(TEMPLATE,out)
@@ -99,6 +76,21 @@ def main():
 
         active_count += 1
         print(f"Generated {sid}: {vals['SHOP_NAME']} · {vals['SHOP_EIRCODE']} → /{site_name}/")
+
+    # Generate non-secret shop registry for the Worker backend.
+    # API keys are NOT written here; they stay as Cloudflare runtime secrets.
+    worker_registry={
+        shop["SHOP_ID"]:{
+            "name":shop["SHOP_NAME"],
+            "eircode":shop["SHOP_EIRCODE"],
+            "siteName":shop["SITE_NAME"],
+            "status":shop["STATUS"],
+        }
+        for shop in shops
+    }
+    registry_js="export const SHOPS = Object.freeze(" + json.dumps(worker_registry,ensure_ascii=False,separators=(",",":")) + ");\n"
+    (ROOT/"worker-shop-config.js").write_text(registry_js,encoding="utf-8")
+    print(f"Generated Worker shop registry with {len(worker_registry)} shop(s)")
 
     # Generate private admin dashboard at /admin/
     admin_dir=BUILDS/"admin"
