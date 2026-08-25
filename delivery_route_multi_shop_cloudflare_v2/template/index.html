@@ -4,6 +4,7 @@
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
 <meta name="theme-color" content="#ffffff"/>
+<meta http-equiv="Cache-Control" content="no-store"/>
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="default"/>
 <meta name="apple-mobile-web-app-title" content="Route Pilot"/>
@@ -397,10 +398,35 @@ $("editOrderInput").addEventListener("input",e=>{e.target.value=norm(e.target.va
 $("cancelEditOrderBtn").onclick=closeOrderEditor;
 
 
+
+async function checkBackendShopStatus(){
+  const shopId="{{SHOP_ID}}";
+  const response=await fetch(`/api/shop-status?shopId=${encodeURIComponent(shopId)}`,{
+    method:"GET",
+    headers:{"Accept":"application/json"},
+    cache:"no-store"
+  });
+
+  let data=null;
+  try{
+    data=await response.json();
+  }catch(e){
+    throw new Error("BACKEND_STATUS_INVALID");
+  }
+
+  if(!response.ok){
+    const err=new Error(data?.code || "BACKEND_STATUS_ERROR");
+    err.detail=data?.detail || "";
+    throw err;
+  }
+  return data;
+}
+
 async function requestBackendPlan(orderList){
   const response=await fetch("/api/plan",{
     method:"POST",
-    headers:{"Content-Type":"application/json"},
+    headers:{"Content-Type":"application/json","Cache-Control":"no-store"},
+    cache:"no-store",
     body:JSON.stringify({
       shopId:"{{SHOP_ID}}",
       orders:orderList.map(o=>({id:o.id,code:o.code}))
@@ -614,6 +640,11 @@ async function plan(){
   $("startBtn").textContent=currentLang()==="zh"?"规划中…":"PLANNING…";
 
   try{
+    const status=await checkBackendShopStatus();
+    if(!status.exists) throw new Error("UNKNOWN_SHOP");
+    if(status.status!=="active") throw new Error("SHOP_INACTIVE");
+    if(!status.secretConfigured) throw new Error("API_KEY_MISSING");
+
     const data=await requestBackendPlan(orders);
     const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
     route=data.route.map(item=>byId[String(item.id)] || item);
@@ -634,7 +665,9 @@ async function plan(){
   }catch(e){
     console.error(e);
 
-    if(e?.message==="SHOP_INACTIVE"){
+    if(e?.message==="UNKNOWN_SHOP"){
+      msg("routeMessage","This shop is not registered in the current backend deployment. Please redeploy Route Pilot.","error");
+    }else if(e?.message==="SHOP_INACTIVE"){
       msg("routeMessage","This shop is currently inactive.","error");
     }else if(e?.message==="API_KEY_MISSING"){
       msg("routeMessage","Routing is not configured for this shop.","error");
@@ -804,6 +837,21 @@ if(route.length&&orders.length){
   focusInput();
 }
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load",async()=>{
+    try{
+      const regs=await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r=>r.unregister()));
+      if("caches" in window){
+        const names=await caches.keys();
+        await Promise.all(names.filter(n=>n.startsWith("delivery-route-")).map(n=>caches.delete(n)));
+      }
+    }catch(e){
+      console.warn("Service Worker cleanup skipped",e);
+    }
+  });
+}
 </script>
 
 
