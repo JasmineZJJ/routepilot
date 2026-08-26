@@ -11,7 +11,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{
 const DRIVER_SESSION_SECONDS=12*60*60;
 const MANAGER_SESSION_SECONDS=30*24*60*60;
 const DRIVER_CODE_SECONDS=30*60;
-const MAX_DRIVER_SLOTS=3;
+const DEFAULT_MAX_DRIVER_SLOTS=3;
 
 function cookieValue(request,name){
   const raw=request.headers.get("Cookie")||"";
@@ -95,6 +95,11 @@ function shopAccessRequired(shop){
   return (shop?.accessMode||"protected")==="protected";
 }
 
+function maxDriverSlots(shop){
+  const value=Number(shop?.maxDriverSlots||DEFAULT_MAX_DRIVER_SLOTS);
+  return Number.isInteger(value)&&value>=1&&value<=20?value:DEFAULT_MAX_DRIVER_SLOTS;
+}
+
 async function readJsonKV(env,key){
   const value=await env.AUTH_KV.get(key,"json");
   return value||null;
@@ -121,6 +126,7 @@ async function verifyDriver(request,env,shopId){
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
   const session=await readJsonKV(env,`driver_session:${tokenHash}`);
   if(!session || session.shopId!==shopId || Number(session.expiresAt)<=Date.now())return false;
+  if(Number(session.slot)<1 || Number(session.slot)>maxDriverSlots(shop))return false;
   const slot=await getSlot(env,shopId,Number(session.slot));
   return Boolean(slot && slot.sessionHash===tokenHash);
 }
@@ -223,7 +229,7 @@ async function handleManagerLogin(request,env){
 
 async function managerStatus(env,shopId){
   const slots=[];
-  for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+  for(let slot=1;slot<=maxDriverSlots(SHOPS[shopId]);slot++){
     const item=await getSlot(env,shopId,slot);
     const code=item?.status==="code" ? await decryptCode(env.AUTH_SIGNING_SECRET,item.encryptedCode) : null;
     slots.push(item?{slot,status:item.status,driverName:item.driverName||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,createdAt:null,expiresAt:null,code:null});
@@ -248,7 +254,7 @@ async function handleManagerApi(request,env,url){
   if(url.pathname==="/api/manager/generate-codes"){
     const codes=[];
     const now=Date.now();
-    for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+    for(let slot=1;slot<=maxDriverSlots(shop);slot++){
       if(await getSlot(env,shopId,slot))continue;
       let code,codeHash;
       do{
@@ -265,7 +271,7 @@ async function handleManagerApi(request,env,url){
   }
   if(url.pathname==="/api/manager/revoke"){
     const slotNumber=Number(payload.slot);
-    if(slotNumber<1 || slotNumber>MAX_DRIVER_SLOTS)return json({code:"INVALID_SLOT"},400);
+    if(slotNumber<1 || slotNumber>maxDriverSlots(shop))return json({code:"INVALID_SLOT"},400);
     const slot=await getSlot(env,shopId,slotNumber);
     if(slot?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${slot.codeHash}`);
     if(slot?.sessionHash)await env.AUTH_KV.delete(`driver_session:${slot.sessionHash}`);
@@ -273,7 +279,7 @@ async function handleManagerApi(request,env,url){
     return json({ok:true,slots:await managerStatus(env,shopId)});
   }
   if(url.pathname==="/api/manager/revoke-all"){
-    for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+    for(let slot=1;slot<=20;slot++){
       const item=await getSlot(env,shopId,slot);
       if(item?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
       if(item?.sessionHash)await env.AUTH_KV.delete(`driver_session:${item.sessionHash}`);
@@ -287,6 +293,14 @@ async function handleManagerApi(request,env,url){
 async function handleAdminManagerCode(request,env){
   if(!request.headers.get("Cf-Access-Jwt-Assertion"))return json({code:"ADMIN_ACCESS_REQUIRED"},401);
   try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  if(request.method==="GET"){
+    const codes={};
+    for(const shopId of Object.keys(SHOPS)){
+      const record=await readJsonKV(env,`manager:${shopId}`);
+      codes[shopId]=record?.encryptedCode?await decryptCode(env.AUTH_SIGNING_SECRET,record.encryptedCode):null;
+    }
+    return json({ok:true,codes});
+  }
   let payload;
   try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
   const shopId=String(payload?.shopId||"").trim();
@@ -295,8 +309,9 @@ async function handleAdminManagerCode(request,env){
   if(code.length<6 || code.length>20)return json({code:"INVALID_MANAGER_CODE_FORMAT"},400);
   const existing=await readJsonKV(env,`manager:${shopId}`);
   const codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-code|${shopId}|${code}`);
+  const encryptedCode=await encryptCode(env.AUTH_SIGNING_SECRET,code);
   const version=Number(existing?.version||0)+1;
-  await env.AUTH_KV.put(`manager:${shopId}`,JSON.stringify({codeHash,version,updatedAt:Date.now()}));
+  await env.AUTH_KV.put(`manager:${shopId}`,JSON.stringify({codeHash,encryptedCode,version,updatedAt:Date.now()}));
   return json({ok:true,shopId,version});
 }
 
@@ -537,8 +552,9 @@ export default {
       return handleManagerApi(request,env,url);
     }
 
-    if(url.pathname==="/admin/api/manager-code"){
-      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+    if(url.pathname==="/admin/api/manager-code" || url.pathname==="/admin/api/manager-codes"){
+      if(!["GET","POST"].includes(request.method))return json({code:"METHOD_NOT_ALLOWED"},405);
+      if(url.pathname.endsWith("manager-codes") && request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleAdminManagerCode(request,env);
     }
 

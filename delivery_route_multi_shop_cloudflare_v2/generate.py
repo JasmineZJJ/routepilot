@@ -62,6 +62,13 @@ def main():
         if access_mode not in {"protected","open"}:
             raise SystemExit(f"Invalid access_mode for {sid}: {access_mode}. Use protected or open.")
 
+        try:
+            max_driver_slots=int((row.get("max_driver_slots") or "3").strip())
+        except ValueError:
+            raise SystemExit(f"Invalid max_driver_slots for {sid}. Use a whole number from 1 to 20.")
+        if max_driver_slots<1 or max_driver_slots>20:
+            raise SystemExit(f"Invalid max_driver_slots for {sid}: {max_driver_slots}. Use 1 to 20.")
+
         shop={
             "SHOP_ID":sid,
             "SHOP_NAME":row.get("shop_name","").strip(),
@@ -69,6 +76,7 @@ def main():
             "SITE_NAME":site_name,
             "STATUS":status,
             "ACCESS_MODE":access_mode,
+            "MAX_DRIVER_SLOTS":str(max_driver_slots),
         }
         shops.append(shop)
 
@@ -98,6 +106,7 @@ def main():
             "siteName":shop["SITE_NAME"],
             "status":shop["STATUS"],
             "accessMode":shop["ACCESS_MODE"],
+            "maxDriverSlots":int(shop["MAX_DRIVER_SLOTS"]),
         }
         for shop in shops
     }
@@ -140,6 +149,7 @@ def main():
         eircode=shop["SHOP_EIRCODE"]
         site=shop["SITE_NAME"]
         status=shop["STATUS"]
+        max_driver_slots=shop["MAX_DRIVER_SLOTS"]
 
         safe_sid=html.escape(sid)
         safe_name=html.escape(name)
@@ -165,6 +175,8 @@ def main():
           <h2>{safe_name}</h2>
           <div class="meta">{safe_eircode}</div>
           <div class="slug">/{safe_site}/</div>
+          <div class="driver-limit">Driver slots: {max_driver_slots}</div>
+          <div class="manager-code-row">Manager Code: <strong class="manager-code-value" data-shop-id="{safe_sid}">LOADING…</strong> <button class="show-code-btn" type="button" data-shop-id="{safe_sid}">SHOW</button></div>
           {action}
         </article>
         """)
@@ -198,6 +210,7 @@ h1{{margin:0;font-size:34px;letter-spacing:-.03em}}
 h2{{font-size:20px;margin:0 0 8px}}
 .meta{{font-size:15px;color:#555;margin-bottom:6px}}
 .slug{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#888;margin-bottom:20px;word-break:break-all}}
+.driver-limit,.manager-code-row{{font-size:13px;color:#555;margin:8px 0}}.manager-code-value{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#111}}.show-code-btn{{border:0;background:#eef0f3;border-radius:7px;padding:5px 8px;font-size:10px;font-weight:900;cursor:pointer}}
 .open-btn{{display:block;text-align:center;text-decoration:none;background:#111;color:#fff;padding:13px 16px;border-radius:12px;font-size:13px;font-weight:800}}
 .open-btn:hover{{opacity:.88}}
 .actions{{display:grid;gap:8px}}
@@ -240,6 +253,7 @@ const buttons=[...document.querySelectorAll(".filter-btn")];
 const visibleCount=document.getElementById("visibleCount");
 const emptyState=document.getElementById("emptyState");
 let filter="all";
+const managerCodes={{}};
 
 function applyFilters(){{
   const q=search.value.trim().toLowerCase();
@@ -262,6 +276,25 @@ buttons.forEach(btn=>btn.addEventListener("click",()=>{{
   applyFilters();
 }}));
 
+function renderManagerCode(shopId,show=false){{
+  const value=document.querySelector(`.manager-code-value[data-shop-id="${{shopId}}"]`);
+  const button=document.querySelector(`.show-code-btn[data-shop-id="${{shopId}}"]`);
+  const code=managerCodes[shopId];
+  if(!value||!button)return;
+  value.textContent=code?(show?code:"••••••"):"SET CODE TO DISPLAY";
+  button.hidden=!code;button.textContent=show?"HIDE":"SHOW";button.dataset.visible=show?"true":"false";
+}}
+
+document.querySelectorAll(".show-code-btn").forEach(btn=>btn.addEventListener("click",()=>renderManagerCode(btn.dataset.shopId,btn.dataset.visible!=="true")));
+
+async function loadManagerCodes(){{
+  try{{
+    const response=await fetch("/admin/api/manager-codes",{{cache:"no-store"}});
+    const data=await response.json();if(!response.ok)throw new Error(data.code||"Could not load codes");
+    Object.assign(managerCodes,data.codes||{{}});cards.forEach(card=>renderManagerCode(card.querySelector(".shop-id").textContent));
+  }}catch(error){{document.querySelectorAll(".manager-code-value").forEach(el=>el.textContent="UNAVAILABLE")}}
+}}
+
 document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click",async()=>{{
   const entered=prompt(`Enter the manager code chosen by ${{btn.dataset.shopName}}. Use 6–20 letters or numbers:`);
   if(entered===null)return;
@@ -279,6 +312,7 @@ document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click"
     }});
     const data=await response.json();
     if(!response.ok)throw new Error(data.code||"Could not save code");
+    managerCodes[btn.dataset.shopId]=managerCode;renderManagerCode(btn.dataset.shopId,true);
     alert("Manager code saved. The shop owner can now use their chosen code.");
   }}catch(error){{
     alert(error.message||"Could not save manager code.");
@@ -287,6 +321,7 @@ document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click"
     btn.textContent=original;
   }}
 }}));
+loadManagerCodes();
 </script>
 </body>
 </html>

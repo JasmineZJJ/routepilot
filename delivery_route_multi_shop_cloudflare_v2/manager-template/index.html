@@ -21,7 +21,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
 <main class="wrap">
   <div class="page-top"><div class="eyebrow">ROUTE PILOT · <span data-i18n="manager">SHOP MANAGER</span></div><div class="lang-switch" aria-label="Language"><button id="langEnBtn" class="lang-btn active" type="button">EN</button><button id="langZhBtn" class="lang-btn" type="button">中文</button></div></div>
   <h1>{{SHOP_NAME}}</h1>
-  <div class="sub" data-i18n="subtitle">Manage up to three temporary driver sessions for this shop.</div>
+  <div id="managerSubtitle" class="sub">Manage temporary driver sessions for this shop.</div>
 
   <section id="loginCard" class="card">
     <label class="label" for="managerCode" data-i18n="managerCode">MANAGER CODE</label>
@@ -45,7 +45,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
     </div>
 
     <div class="card">
-      <div class="label" data-i18n="threeSlots">THREE DRIVER SLOTS</div>
+      <div class="label" data-i18n="driverSlots">DRIVER SLOTS</div>
       <div id="slots" class="slots"></div>
       <div style="height:10px"></div>
       <button id="revokeAllBtn" class="danger" type="button" data-i18n="logoutAll">LOG OUT ALL DRIVERS</button>
@@ -60,10 +60,11 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
 </main>
 <script>
 const SHOP_ID="{{SHOP_ID}}";
+const MAX_DRIVER_SLOTS={{MAX_DRIVER_SLOTS}};
 const $=id=>document.getElementById(id);
 const UI_TEXT={
-  en:{manager:"SHOP MANAGER",subtitle:"Manage up to three temporary driver sessions for this shop.",managerCode:"MANAGER CODE",signIn:"SIGN IN",subscription:"SUBSCRIPTION",sessionHint:"Driver access is limited to this shop. Sessions expire automatically after 12 hours.",accessCodes:"DRIVER ACCESS CODES",generate:"GENERATE CODES FOR AVAILABLE SLOTS",codeHint:"Each four-digit code works once and expires after 30 minutes if unused. Unused codes remain visible here until used or expired.",threeSlots:"THREE DRIVER SLOTS",logoutAll:"LOG OUT ALL DRIVERS",driverPage:"DRIVER PAGE",openDriverPage:"OPEN DRIVER PAGE",subscriptionActive:"Subscription active",subscriptionInactive:"Subscription inactive",active:"ACTIVE",inactive:"INACTIVE",driver:"DRIVER",driverName:"Driver",codeWaiting:"Code waiting",available:"Available",expires:"Expires",availableNew:"Available for a new driver",revoke:"REVOKE / FREE SLOT",oneUse:"ONE USE",minutes:"30 MIN",managerNotConfigured:"The Route Pilot administrator has not created this shop's manager code yet.",invalidManager:"Manager code is not valid.",noSlots:"No available slots. Existing unused codes are still shown.",confirmRevoke:"Log out Driver {slot} and free this slot?",confirmAll:"Log out all drivers and cancel all unused codes?",allAvailable:"All driver slots are now available."},
-  zh:{manager:"店铺管理",subtitle:"管理本店最多三个临时司机登录位置。",managerCode:"店铺管理码",signIn:"登录",subscription:"订阅状态",sessionHint:"司机权限仅限本店使用，登录后会在 12 小时后自动退出。",accessCodes:"司机登录验证码",generate:"为可用位置生成验证码",codeHint:"每个四位验证码仅能使用一次，未使用时 30 分钟后过期。未使用的验证码会一直显示到被使用或过期。",threeSlots:"三个司机位置",logoutAll:"退出全部司机",driverPage:"司机页面",openDriverPage:"打开司机页面",subscriptionActive:"订阅已启用",subscriptionInactive:"订阅未启用",active:"使用中",inactive:"未启用",driver:"司机",driverName:"司机姓名",codeWaiting:"等待使用",available:"可用",expires:"到期时间",availableNew:"可供新司机使用",revoke:"注销并释放位置",oneUse:"仅限一次",minutes:"30 分钟",managerNotConfigured:"Route Pilot 管理员尚未设置本店的管理码。",invalidManager:"店铺管理码不正确。",noSlots:"目前没有空余位置，已有的未使用验证码仍显示在上方。",confirmRevoke:"确定退出司机 {slot} 并释放这个位置吗？",confirmAll:"确定退出全部司机并取消所有未使用的验证码吗？",allAvailable:"所有司机位置现在都可以使用。"}
+  en:{manager:"SHOP MANAGER",subtitle:"Manage up to {count} temporary driver sessions for this shop.",managerCode:"MANAGER CODE",signIn:"SIGN IN",subscription:"SUBSCRIPTION",sessionHint:"Driver access is limited to this shop. Sessions expire automatically after 12 hours.",accessCodes:"DRIVER ACCESS CODES",generate:"GENERATE CODES FOR AVAILABLE SLOTS",codeHint:"Each four-digit code works once and expires after 30 minutes if unused. Unused codes remain visible here until used or expired.",driverSlots:"DRIVER SLOTS",logoutAll:"LOG OUT ALL DRIVERS",driverPage:"DRIVER PAGE",openDriverPage:"OPEN DRIVER PAGE",subscriptionActive:"Subscription active",subscriptionInactive:"Subscription inactive",active:"ACTIVE",inactive:"INACTIVE",driver:"DRIVER",driverName:"Driver",codeWaiting:"Code waiting",available:"Available",expires:"Expires",availableNew:"Available for a new driver",revoke:"REVOKE / FREE SLOT",oneUse:"ONE USE",minutes:"30 MIN",managerNotConfigured:"The Route Pilot administrator has not created this shop's manager code yet.",invalidManager:"Manager code is not valid.",noSlots:"No available slots. Existing unused codes are still shown.",confirmRevoke:"Log out Driver {slot} and free this slot?",confirmAll:"Log out all drivers and cancel all unused codes?",allAvailable:"All driver slots are now available."},
+  zh:{manager:"店铺管理",subtitle:"管理本店最多 {count} 个临时司机登录位置。",managerCode:"店铺管理码",signIn:"登录",subscription:"订阅状态",sessionHint:"司机权限仅限本店使用，登录后会在 12 小时后自动退出。",accessCodes:"司机登录验证码",generate:"为可用位置生成验证码",codeHint:"每个四位验证码仅能使用一次，未使用时 30 分钟后过期。未使用的验证码会一直显示到被使用或过期。",driverSlots:"司机位置",logoutAll:"退出全部司机",driverPage:"司机页面",openDriverPage:"打开司机页面",subscriptionActive:"订阅已启用",subscriptionInactive:"订阅未启用",active:"使用中",inactive:"未启用",driver:"司机",driverName:"司机姓名",codeWaiting:"等待使用",available:"可用",expires:"到期时间",availableNew:"可供新司机使用",revoke:"注销并释放位置",oneUse:"仅限一次",minutes:"30 分钟",managerNotConfigured:"Route Pilot 管理员尚未设置本店的管理码。",invalidManager:"店铺管理码不正确。",noSlots:"目前没有空余位置，已有的未使用验证码仍显示在上方。",confirmRevoke:"确定退出司机 {slot} 并释放这个位置吗？",confirmAll:"确定退出全部司机并取消所有未使用的验证码吗？",allAvailable:"所有司机位置现在都可以使用。"}
 };
 let lastSlots=[];
 let lastShopStatus=null;
@@ -73,6 +74,7 @@ function applyLanguage(lang){
   if(!UI_TEXT[lang])lang="en";
   localStorage.setItem("routepilot_manager_lang",lang);document.documentElement.lang=lang==="zh"?"zh-CN":"en";
   document.querySelectorAll("[data-i18n]").forEach(el=>{const value=UI_TEXT[lang][el.dataset.i18n];if(value)el.textContent=value});
+  $("managerSubtitle").textContent=t("subtitle").replace("{count}",MAX_DRIVER_SLOTS);
   $("langEnBtn").classList.toggle("active",lang==="en");$("langZhBtn").classList.toggle("active",lang==="zh");
   if(lastShopStatus){$("shopStatus").textContent=lastShopStatus==="active"?t("subscriptionActive"):t("subscriptionInactive");$("statusBadge").textContent=t(lastShopStatus)}
   if(lastSlots.length){renderSlots(lastSlots);renderCodes(lastSlots)}
