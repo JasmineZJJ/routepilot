@@ -41,7 +41,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
     <div class="card shop-access">
       <div class="label" data-i18n="shopAccess">DRIVER SHOP ACCESS</div>
       <div class="shop-code">{{SHOP_EIRCODE}}</div>
-      <div class="row"><button id="copyCodeBtn" class="light" type="button" data-i18n="copyCode">COPY EIRCODE</button><button id="shareShopBtn" class="green" type="button" data-i18n="shareDriver">SHARE WITH DRIVER</button></div>
+      <button id="shareShopBtn" class="green" type="button" data-i18n="shareDriverPage">SHARE DRIVER PAGE</button>
       <div class="hint" data-i18n="qrHint">Drivers enter this Eircode in the app, or open the driver page directly.</div>
     </div>
 
@@ -77,6 +77,8 @@ Object.assign(UI_TEXT.en,{appShopCode:"DRIVER APP SHOP CODE"});
 Object.assign(UI_TEXT.zh,{appShopCode:"司机 APP 店铺代码"});
 Object.assign(UI_TEXT.en,{shopAccess:"DRIVER SHOP ACCESS",copyCode:"COPY EIRCODE",qrHint:"Drivers enter this Eircode in the app, or open the driver page directly.",shareCopied:"Eircode and driver link copied.",shareFailed:"Could not share driver access."});
 Object.assign(UI_TEXT.zh,{shopAccess:"司机进入店铺",copyCode:"复制 EIRCODE",qrHint:"司机可在 APP 输入这个 Eircode，或直接打开司机网页。",shareCopied:"Eircode 和司机网址已复制。",shareFailed:"无法分享司机入口。"});
+Object.assign(UI_TEXT.en,{shareDriverPage:"SHARE DRIVER PAGE"});
+Object.assign(UI_TEXT.zh,{shareDriverPage:"分享司机页面"});
 let lastSlots=[];
 let lastShopStatus=null;
 const expandedRoutes=new Set();
@@ -149,7 +151,6 @@ $("loginBtn").onclick=async()=>{
   catch(e){showMessage("loginMessage",e.message==="MANAGER_NOT_CONFIGURED"?t("managerNotConfigured"):t("invalidManager"))}
   finally{$("loginBtn").disabled=false}
 };
-$("copyCodeBtn").onclick=async()=>{try{await navigator.clipboard.writeText(SHOP_EIRCODE);showMessage("dashboardMessage",t("shareCopied"),"ok")}catch(e){showMessage("dashboardMessage",t("shareFailed"))}};
 $("shareShopBtn").onclick=shareShop;
 async function revoke(slot){
   if(!confirm(t("confirmRevoke").replace("{slot}",slot)))return;
