@@ -200,9 +200,9 @@ async function handleDriverLogin(request,env){
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
   const now=Date.now();
   const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
-  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,createdAt:now,expiresAt};
+  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],createdAt:now,expiresAt};
   await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
-  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
   await env.AUTH_KV.delete(`driver_code:${shopId}:${codeHash}`);
   await env.AUTH_KV.delete(attemptKey);
   return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
@@ -238,6 +238,16 @@ async function handleDriverActivity(request,env){
     const remainingCount=Number(payload.remainingCount);
     if(!Number.isInteger(remainingCount)||remainingCount<0||remainingCount>500)return json({code:"INVALID_REMAINING_COUNT"},400);
     updated.remainingCount=remainingCount;
+  }
+  if(payload.remainingOrders!==undefined){
+    if(!Array.isArray(payload.remainingOrders)||payload.remainingOrders.length>100)return json({code:"INVALID_REMAINING_ORDERS"},400);
+    const remainingOrders=[];
+    for(const raw of payload.remainingOrders){
+      const id=Number(raw?.id),code=normaliseEircode(raw?.code);
+      if(!Number.isFinite(id)||!code)return json({code:"INVALID_REMAINING_ORDERS"},400);
+      remainingOrders.push({id,code});
+    }
+    updated.remainingOrders=remainingOrders;updated.remainingCount=remainingOrders.length;
   }
   if(payload.location!==undefined){
     const latitude=Number(payload.location?.latitude),longitude=Number(payload.location?.longitude),accuracy=Number(payload.location?.accuracy);
@@ -275,7 +285,7 @@ async function managerStatus(env,shopId){
   for(let slot=1;slot<=maxDriverSlots(SHOPS[shopId]);slot++){
     const item=await getSlot(env,shopId,slot);
     const code=item?.status==="code" ? await decryptCode(env.AUTH_SIGNING_SECRET,item.encryptedCode) : null;
-    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null,code:null});
+    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),remainingOrders:Array.isArray(item.remainingOrders)?item.remainingOrders:[],location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,remainingOrders:[],location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null,code:null});
   }
   return slots;
 }

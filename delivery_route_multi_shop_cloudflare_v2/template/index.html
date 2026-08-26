@@ -44,7 +44,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .edit-mini{border:0;background:#eef2f6;border-radius:16px;padding:14px 16px;font-weight:900;font-size:15px}
 
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
-.location-card{padding:15px;border-color:#cdd9e5;background:#f7faff}.location-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.location-title{font-size:15px;font-weight:900}.location-status{font-size:13px;color:var(--muted);margin-top:4px}.location-toggle{width:auto;min-height:44px;border-radius:12px;padding:10px 14px;font-size:13px;background:#111;color:#fff;white-space:nowrap}.location-toggle.stop{background:#eef0f2;color:#111}@media(max-width:480px){.location-row{align-items:flex-start;flex-direction:column}.location-toggle{width:100%}}
+.location-card{padding:15px;border-color:#cdd9e5;background:#f7faff}.location-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.location-title{font-size:15px;font-weight:900}.location-status{font-size:13px;color:var(--muted);margin-top:4px}.location-toggle{width:auto;min-height:44px;border-radius:12px;padding:10px 14px;font-size:13px;background:#111;color:#fff;white-space:nowrap}@media(max-width:480px){.location-row{align-items:flex-start;flex-direction:column}.location-toggle{width:100%}}
 .shop-brand{font-size:15px;font-weight:900;color:#667085}
 .lang-switch{display:flex;gap:4px;background:#eef1f4;padding:4px;border-radius:999px}
 .lang-btn{width:auto;min-height:0;border:0;background:transparent;padding:8px 12px;border-radius:999px;font-size:14px;font-weight:900;white-space:nowrap}
@@ -116,7 +116,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   </div>
 </div>
 <section id="locationCard" class="card location-card hidden">
-  <div class="location-row"><div><div class="location-title" data-i18n="locationSharing">LOCATION SHARING</div><div id="locationStatus" class="location-status" data-i18n="locationOptional">Optional · Route Pilot still works if location is not allowed.</div></div><button id="locationToggleBtn" class="location-toggle" type="button" data-i18n="startLocation">START SHARING</button></div>
+  <div class="location-row"><div><div class="location-title" data-i18n="locationSharing">LOCATION SHARING · SHOP SOP</div><div id="locationStatus" class="location-status" data-i18n="locationStarting">Starting location sharing automatically…</div></div><button id="locationToggleBtn" class="location-toggle hidden" type="button" data-i18n="retryLocation">RETRY LOCATION</button></div>
 </section>
 <section id="setupView">
 <h1 data-i18n="title">Route Pilot</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
@@ -286,7 +286,7 @@ const UI_TEXT={
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
     undoLast:"↶ UNDO LAST DELIVERY",editSub:"Check the Eircode on the food order, then save.",
-    locationSharing:"LOCATION SHARING",locationOptional:"Optional · Route Pilot still works if location is not allowed.",startLocation:"START SHARING",stopLocation:"STOP SHARING",locationActive:"Location sharing is active.",locationDenied:"Location was not allowed. Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
+    locationSharing:"LOCATION SHARING · SHOP SOP",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
@@ -306,7 +306,7 @@ const UI_TEXT={
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
     undoLast:"↶ 撤销上一单",editSub:"核对餐单上的 Eircode，修改后保存。",
-    locationSharing:"位置共享",locationOptional:"可选功能 · 即使不允许定位，Route Pilot 仍可正常使用。",startLocation:"开启位置共享",stopLocation:"停止共享",locationActive:"正在共享位置。",locationDenied:"未允许定位，Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
+    locationSharing:"位置共享 · 店铺SOP",locationStarting:"正在自动开启位置共享…",retryLocation:"重新开启定位",locationActive:"Route Pilot 打开时正在共享位置。",locationDenied:"未允许定位，请在浏览器设置中开启；Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
   }
 };
 function currentLang(){return localStorage.getItem("delivery_route_lang")||"en"}
@@ -368,7 +368,6 @@ const K_COMPLETED=deviceKey("eir_completed_v25");
 const K_START=deviceKey("eir_return_shop_v25");
 const K_HISTORY=deviceKey("eir_history_v25");
 const K_BATCH=deviceKey("eir_active_batch_v25");
-const K_LOCATION=deviceKey("location_sharing_v1");
 let orders=JSON.parse(localStorage.getItem(K_ORDERS)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
 let route=JSON.parse(localStorage.getItem(K_ROUTE)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
 let completed=JSON.parse(localStorage.getItem(K_COMPLETED)||"[]");
@@ -395,29 +394,27 @@ async function postDriverActivity(payload){
   if(ACCESS_MODE!=="protected")return null;
   try{
     const response=await fetch("/api/driver/activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,...payload})});
-    if(response.status===401){stopLocationSharing(false);showDriverLogin("Your driver session has expired. Enter a new code.");return null}
+    if(response.status===401){stopLocationSharing();showDriverLogin("Your driver session has expired. Enter a new code.");return null}
     return response.ok?response.json():null;
   }catch(e){return null}
 }
 let locationWatchId=null,lastLocationUpload=0;
 function setLocationStatus(key){$("locationStatus").textContent=t(key)}
-function stopLocationSharing(updatePreference=true){
+function stopLocationSharing(){
   if(locationWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatchId);
-  locationWatchId=null;if(updatePreference)localStorage.setItem(K_LOCATION,"off");
-  $("locationToggleBtn")?.classList.remove("stop");if($("locationToggleBtn"))$("locationToggleBtn").textContent=t("startLocation");
-  if(updatePreference)setLocationStatus("locationOptional");
+  locationWatchId=null;
 }
 function startLocationSharing(){
-  if(ACCESS_MODE!=="protected"||!navigator.geolocation){setLocationStatus("locationUnavailable");return}
-  localStorage.setItem(K_LOCATION,"on");
+  if(ACCESS_MODE!=="protected"||!navigator.geolocation){setLocationStatus("locationUnavailable");$("locationToggleBtn")?.classList.remove("hidden");return}
+  setLocationStatus("locationStarting");$("locationToggleBtn")?.classList.add("hidden");
   const onPosition=position=>{
-    setLocationStatus("locationActive");$("locationToggleBtn").classList.add("stop");$("locationToggleBtn").textContent=t("stopLocation");
+    setLocationStatus("locationActive");$("locationToggleBtn").classList.add("hidden");
     const now=Date.now();if(now-lastLocationUpload<30000)return;lastLocationUpload=now;
     void sendDriverActivity({location:{latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy}});
   };
   const onError=error=>{
-    if(error.code===1){localStorage.setItem(K_LOCATION,"off");setLocationStatus("locationDenied")}else setLocationStatus("locationUnavailable");
-    $("locationToggleBtn").classList.remove("stop");$("locationToggleBtn").textContent=t("startLocation");locationWatchId=null;
+    if(error.code===1)setLocationStatus("locationDenied");else setLocationStatus("locationUnavailable");
+    $("locationToggleBtn").classList.remove("hidden");$("locationToggleBtn").textContent=t("retryLocation");locationWatchId=null;
   };
   if(locationWatchId!==null)navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,maximumAge:15000,timeout:15000});
@@ -742,7 +739,7 @@ async function plan(){
     };
 
     save();
-    void sendDriverActivity({remainingCount:remaining().length});
+    void sendDriverActivity(routeActivity());
     showDelivery();
   }catch(e){
     console.error(e);
@@ -774,6 +771,7 @@ async function plan(){
 $("startBtn").onclick=plan;
 
 function remaining(){return route.filter(o=>!completed.includes(o.id));}
+function routeActivity(){return {remainingCount:remaining().length,remainingOrders:remaining().map(o=>({id:o.id,code:o.code}))}}
 function showDelivery(){$("setupView").classList.add("hidden");$("returnView")?.classList.add("hidden");$("deliveryView").classList.remove("hidden");renderDelivery();window.scrollTo({top:0})}
 function showSetup(){$("deliveryView").classList.add("hidden");$("returnView")?.classList.add("hidden");$("setupView").classList.remove("hidden");renderStart();renderOrders();renderHistory()}
 function showReturnToShop(){
@@ -843,7 +841,7 @@ $("finishAllBtn").onclick=()=>{
   const newlyDelivered=remaining().length;
   completed=route.map(o=>o.id);
   save();
-  if(newlyDelivered)void sendDriverActivity({deliveredDelta:newlyDelivered,remainingCount:0});
+  if(newlyDelivered)void sendDriverActivity({deliveredDelta:newlyDelivered,...routeActivity()});
   renderDelivery();
 };
 $("editCurrentBtn").onclick=()=>{
@@ -851,8 +849,8 @@ $("editCurrentBtn").onclick=()=>{
   if(r.length)openOrderEditor(r[0].id,"delivery");
 };
 $("singleNavBtn").onclick=()=>{const r=remaining();if(r.length)window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r[0].code+", Ireland")}&travelmode=driving&dir_action=navigate`};
-$("deliveredBtn").onclick=()=>{const r=remaining();if(!r.length)return;completed.push(r[0].id);save();void sendDriverActivity({deliveredDelta:1,remainingCount:remaining().length});renderDelivery()};
-$("undoBtn").onclick=()=>{if(!completed.length)return msg("deliveryMessage","Nothing to undo.","info");completed.pop();save();void sendDriverActivity({deliveredDelta:-1,remainingCount:remaining().length});renderDelivery()};
+$("deliveredBtn").onclick=()=>{const r=remaining();if(!r.length)return;completed.push(r[0].id);save();void sendDriverActivity({deliveredDelta:1,...routeActivity()});renderDelivery()};
+$("undoBtn").onclick=()=>{if(!completed.length)return msg("deliveryMessage","Nothing to undo.","info");completed.pop();save();void sendDriverActivity({deliveredDelta:-1,...routeActivity()});renderDelivery()};
 $("editBtn").onclick=showSetup;
 if($("homeReturnBtn")){
   $("homeReturnBtn").onclick=()=>{
@@ -877,7 +875,7 @@ if($("returnUndoBtn")){
     if(completed.length){
       completed.pop();
       save();
-      void sendDriverActivity({deliveredDelta:-1,remainingCount:remaining().length});
+      void sendDriverActivity({deliveredDelta:-1,...routeActivity()});
       showDelivery();
     }
   };
@@ -921,8 +919,8 @@ function startApp(){
   $("locationCard").classList.toggle("hidden",ACCESS_MODE!=="protected");
   if(appStarted)return;
   appStarted=true;
-  if(ACCESS_MODE==="protected")void sendDriverActivity({remainingCount:remaining().length});
-  if(ACCESS_MODE==="protected"&&localStorage.getItem(K_LOCATION)==="on")setTimeout(startLocationSharing,200);
+  if(ACCESS_MODE==="protected")void sendDriverActivity(routeActivity());
+  if(ACCESS_MODE==="protected")setTimeout(startLocationSharing,200);
   renderStart();renderOrders();renderHistory();
   if(route.length&&orders.length){
     if(remaining().length)showDelivery();else showReturnToShop();
@@ -964,7 +962,8 @@ $("driverLoginBtn").onclick=async()=>{
     msg("driverLoginMessage",message,"error");
   }finally{$("driverLoginBtn").disabled=false}
 };
-$("locationToggleBtn").onclick=()=>{if(locationWatchId===null)startLocationSharing();else stopLocationSharing()};
+$("locationToggleBtn").onclick=()=>startLocationSharing();
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ACCESS_MODE==="protected")startLocationSharing()});
 $("driverLogoutBtn").onclick=async()=>{stopLocationSharing();try{await fetch("/api/driver/logout",{method:"POST"})}finally{location.reload()}};
 checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
