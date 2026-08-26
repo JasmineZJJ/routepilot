@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>{{SHOP_NAME}} · Manager</title>
+<style>
+:root{--bg:#f5f6f7;--card:#fff;--text:#111;--muted:#667085;--line:#d9dde3;--green:#16803a;--red:#b42318}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{width:min(100%,720px);margin:0 auto;padding:calc(22px + env(safe-area-inset-top)) 16px calc(36px + env(safe-area-inset-bottom))}
+.eyebrow{font-size:12px;font-weight:900;letter-spacing:.14em;color:var(--muted)}h1{font-size:32px;line-height:1.08;margin:7px 0}.sub{color:var(--muted);font-size:16px;line-height:1.45;margin-bottom:20px}
+.card{background:var(--card);border:1px solid #e5e7eb;border-radius:20px;padding:19px;margin-bottom:15px;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+.hidden{display:none!important}.label{display:block;font-size:14px;font-weight:900;margin-bottom:8px}.input{width:100%;height:58px;border:2px solid var(--line);border-radius:14px;padding:0 15px;font-size:21px;font-weight:900;letter-spacing:2px;text-transform:uppercase;outline:none}.input:focus{border-color:#111}
+button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:13px 15px;font-size:16px;font-weight:900;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;cursor:pointer}.primary{background:#111;color:#fff}.green{background:var(--green);color:#fff}.light{background:#eef0f2;color:#111}.danger{background:#fff0ee;color:var(--red);border:1px solid #f2c4be}.message{display:none;margin-top:10px;padding:11px 13px;border-radius:12px;font-weight:700}.message.show{display:block}.message.error{background:#fff0ee;color:var(--red)}.message.ok{background:#e8f7ed;color:#176b37}
+.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.badge{background:#e8f7ed;color:#176b37;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:900;text-transform:uppercase}.slots{display:grid;gap:10px}.slot{border:1px solid var(--line);border-radius:15px;padding:14px}.slot-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.slot-name{font-weight:900}.slot-status{font-size:12px;font-weight:900;text-transform:uppercase;color:var(--muted)}.slot-meta{font-size:13px;color:var(--muted);margin-top:6px}.slot button{margin-top:10px;min-height:42px;font-size:13px}.codes{display:grid;gap:10px;margin-top:12px}.code{background:#111;color:#fff;border-radius:15px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}.code strong{font-size:28px;letter-spacing:4px}.code span{font-size:12px;color:#cfd3d8}.hint{font-size:13px;color:var(--muted);line-height:1.45;margin-top:10px}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}@media(max-width:480px){.wrap{padding-left:12px;padding-right:12px}.card{padding:16px}.row{grid-template-columns:1fr}.code strong{font-size:25px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="eyebrow">ROUTE PILOT · SHOP MANAGER</div>
+  <h1>{{SHOP_NAME}}</h1>
+  <div class="sub">Manage up to three temporary driver sessions for this shop.</div>
+
+  <section id="loginCard" class="card">
+    <label class="label" for="managerCode">MANAGER CODE</label>
+    <input id="managerCode" class="input" maxlength="12" autocomplete="one-time-code" placeholder="ENTER CODE">
+    <div style="height:9px"></div>
+    <button id="loginBtn" class="primary" type="button">SIGN IN</button>
+    <div id="loginMessage" class="message"></div>
+  </section>
+
+  <section id="dashboard" class="hidden">
+    <div class="card">
+      <div class="top"><div><div class="label">SUBSCRIPTION</div><div id="shopStatus">—</div></div><div id="statusBadge" class="badge">ACTIVE</div></div>
+      <div class="hint">Driver access is limited to this shop. Sessions expire automatically after 12 hours.</div>
+    </div>
+
+    <div class="card">
+      <div class="label">DRIVER ACCESS CODES</div>
+      <button id="generateBtn" class="green" type="button">GENERATE CODES FOR AVAILABLE SLOTS</button>
+      <div id="newCodes" class="codes"></div>
+      <div class="hint">Each six-digit code works once and expires after 30 minutes if unused. Copy the codes before leaving this page.</div>
+    </div>
+
+    <div class="card">
+      <div class="label">THREE DRIVER SLOTS</div>
+      <div id="slots" class="slots"></div>
+      <div style="height:10px"></div>
+      <button id="revokeAllBtn" class="danger" type="button">LOG OUT ALL DRIVERS</button>
+      <div id="dashboardMessage" class="message"></div>
+    </div>
+
+    <div class="card">
+      <div class="label">DRIVER PAGE</div>
+      <a class="button light" href="/{{SITE_NAME}}/" target="_blank" rel="noopener">OPEN DRIVER PAGE</a>
+    </div>
+  </section>
+</main>
+<script>
+const SHOP_ID="{{SHOP_ID}}";
+const $=id=>document.getElementById(id);
+function showMessage(id,text,type="error"){const el=$(id);el.textContent=text;el.className=`message show ${type}`}
+function formatTime(value){if(!value)return "—";return new Date(value).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}
+async function api(path,options={}){
+  const response=await fetch(path,{...options,headers:{"Content-Type":"application/json",...(options.headers||{})}});
+  let data={};try{data=await response.json()}catch(e){}
+  if(!response.ok)throw Object.assign(new Error(data.code||"REQUEST_FAILED"),{status:response.status});
+  return data;
+}
+function renderSlots(slots){
+  $("slots").innerHTML="";
+  slots.forEach(item=>{
+    const div=document.createElement("div");div.className="slot";
+    const status=item.status==="code"?"Code waiting":item.status;
+    div.innerHTML=`<div class="slot-top"><div class="slot-name">DRIVER ${item.slot}</div><div class="slot-status">${status}</div></div><div class="slot-meta">${item.expiresAt?`Expires ${formatTime(item.expiresAt)}`:"Available for a new driver"}</div>${item.status!=="available"?`<button class="light" data-slot="${item.slot}">REVOKE / FREE SLOT</button>`:""}`;
+    div.querySelector("button")?.addEventListener("click",()=>revoke(item.slot));
+    $("slots").appendChild(div);
+  });
+}
+async function loadDashboard(){
+  try{
+    const data=await api(`/api/manager/status?shopId=${encodeURIComponent(SHOP_ID)}`);
+    $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");
+    $("shopStatus").textContent=data.status==="active"?"Subscription active":"Subscription inactive";
+    $("statusBadge").textContent=data.status.toUpperCase();
+    renderSlots(data.slots);
+  }catch(e){
+    if(e.status!==401)showMessage("loginMessage",e.message);
+  }
+}
+$("managerCode").addEventListener("input",e=>e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,""));
+$("managerCode").addEventListener("keydown",e=>{if(e.key==="Enter")$("loginBtn").click()});
+$("loginBtn").onclick=async()=>{
+  $("loginBtn").disabled=true;
+  try{await api("/api/manager/login",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,code:$("managerCode").value})});await loadDashboard()}
+  catch(e){showMessage("loginMessage",e.message==="MANAGER_NOT_CONFIGURED"?"The Route Pilot administrator has not created this shop's manager code yet.":"Manager code is not valid.")}
+  finally{$("loginBtn").disabled=false}
+};
+$("generateBtn").onclick=async()=>{
+  $("generateBtn").disabled=true;$("newCodes").innerHTML="";
+  try{
+    const data=await api("/api/manager/generate-codes",{method:"POST",body:JSON.stringify({shopId:SHOP_ID})});
+    if(!data.codes.length){showMessage("dashboardMessage","All three driver slots are currently occupied.");return}
+    data.codes.forEach(item=>{const div=document.createElement("div");div.className="code";div.innerHTML=`<div><span>DRIVER ${item.slot}</span><br><strong>${item.code}</strong></div><span>ONE USE<br>30 MIN</span>`;$("newCodes").appendChild(div)});
+    renderSlots(data.slots);
+  }catch(e){showMessage("dashboardMessage",e.message)}finally{$("generateBtn").disabled=false}
+};
+async function revoke(slot){
+  if(!confirm(`Log out Driver ${slot} and free this slot?`))return;
+  try{const data=await api("/api/manager/revoke",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,slot})});renderSlots(data.slots);$("newCodes").innerHTML=""}
+  catch(e){showMessage("dashboardMessage",e.message)}
+}
+$("revokeAllBtn").onclick=async()=>{
+  if(!confirm("Log out all drivers and cancel all unused codes?"))return;
+  try{const data=await api("/api/manager/revoke-all",{method:"POST",body:JSON.stringify({shopId:SHOP_ID})});renderSlots(data.slots);$("newCodes").innerHTML="";showMessage("dashboardMessage","All driver slots are now available.","ok")}
+  catch(e){showMessage("dashboardMessage",e.message)}
+};
+loadDashboard();
+</script>
+</body>
+</html>

@@ -5,9 +5,16 @@
 
   "secrets": {
     "required": [
-      "GOOGLE_API_KEY_S0001"
+      "GOOGLE_API_KEY_S0001",
+      "AUTH_SIGNING_SECRET"
     ]
   },
+
+  "kv_namespaces": [
+    {
+      "binding": "AUTH_KV"
+    }
+  ],
 
   "assets": {
     "directory": "./builds",

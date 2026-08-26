@@ -62,6 +62,8 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   font-weight:800;
   cursor:pointer;
 }
+.driver-login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:var(--bg)}
+.driver-login-box{width:min(100%,480px)}.driver-login-box h1{margin-bottom:8px}.driver-code-input{text-align:center;letter-spacing:8px;font-size:34px}.driver-logout{width:auto;min-height:0;margin:12px auto 0;padding:7px 10px;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
 
 @media (max-width:480px){
   .app{padding-left:12px;padding-right:12px}
@@ -85,7 +87,22 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </style>
 </head>
 <body>
-<main class="app">
+<section id="driverLoginView" class="driver-login-view hidden">
+  <div class="driver-login-box">
+    <div class="shop-brand">{{SHOP_NAME}}</div>
+    <h1>Driver Access</h1>
+    <div class="sub">Enter the temporary six-digit code provided by the shop manager.</div>
+    <div class="card">
+      <label class="label" for="driverCodeInput">DRIVER CODE</label>
+      <input id="driverCodeInput" class="input driver-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+      <div class="spacer8"></div>
+      <button id="driverLoginBtn" class="btn-ok" type="button">START DRIVER SESSION</button>
+      <div id="driverLoginMessage" class="message"></div>
+      <div class="hint">The code works once. This device will be signed in for up to 12 hours.</div>
+    </div>
+  </div>
+</section>
+<main id="appRoot" class="app hidden">
 <div class="topbar">
   <div class="shop-brand">{{SHOP_NAME}}</div>
   <div class="lang-switch" aria-label="Language">
@@ -223,6 +240,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 </section>
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
+<button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
@@ -303,6 +321,7 @@ document.addEventListener("DOMContentLoaded",()=>{
 </script>
 <script>
 const DEVICE_BASE_KEY="delivery_route_device_id_v25";
+const ACCESS_MODE="{{ACCESS_MODE}}";
 
 function getOrCreateDeviceId(){
   let id=localStorage.getItem(DEVICE_BASE_KEY);
@@ -695,6 +714,8 @@ async function plan(){
       msg("routeMessage",`Check ${labels}. A driving route could not be found.`,"error");
     }else if(e?.message==="RATE_LIMITED"){
       msg("routeMessage","Too many route requests. Please try again shortly.","error");
+    }else if(e?.message==="DRIVER_AUTH_REQUIRED"){
+      showDriverLogin("Your driver session has expired. Enter a new code.");
     }else{
       msg("routeMessage","Route could not be calculated. Check the Eircodes and try again.","error");
     }
@@ -842,16 +863,53 @@ function finishRun(){
   renderHistory();
   msg("routeMessage","Run completed and saved to today's History.","ok");
 }
-renderStart();renderOrders();renderHistory();
-if(route.length&&orders.length){
-  if(remaining().length){
-    showDelivery();
-  }else{
-    showReturnToShop();
-  }
-}else{
-  focusInput();
+let appStarted=false;
+function startApp(){
+  $("driverLoginView").classList.add("hidden");
+  $("appRoot").classList.remove("hidden");
+  $("driverLogoutBtn").classList.toggle("hidden",ACCESS_MODE!=="protected");
+  if(appStarted)return;
+  appStarted=true;
+  renderStart();renderOrders();renderHistory();
+  if(route.length&&orders.length){
+    if(remaining().length)showDelivery();else showReturnToShop();
+  }else focusInput();
 }
+function showDriverLogin(text=""){
+  $("appRoot").classList.add("hidden");
+  $("driverLoginView").classList.remove("hidden");
+  if(text)msg("driverLoginMessage",text,"error");
+  setTimeout(()=>$('driverCodeInput').focus(),60);
+}
+async function checkDriverSession(){
+  if(ACCESS_MODE!=="protected")return startApp();
+  try{
+    const response=await fetch(`/api/driver/session?shopId=${encodeURIComponent(SHOP_SCOPE)}`,{cache:"no-store"});
+    const data=await response.json();
+    if(response.ok && data.authenticated)return startApp();
+    if(data.code==="SHOP_INACTIVE")return showDriverLogin("This shop's Route Pilot subscription is inactive.");
+    if(!response.ok && data.code && data.code!=="DRIVER_AUTH_REQUIRED")return showDriverLogin("Driver access is not configured yet. Contact the Route Pilot administrator.");
+    showDriverLogin();
+  }catch(e){showDriverLogin("Could not check driver access. Check the connection and try again.")}
+}
+$("driverCodeInput").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,6));
+$("driverCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverLoginBtn").click()});
+$("driverLoginBtn").onclick=async()=>{
+  const code=$("driverCodeInput").value;
+  if(code.length!==6)return msg("driverLoginMessage","Enter the full six-digit code.","error");
+  $("driverLoginBtn").disabled=true;
+  try{
+    const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,code})});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.code||"LOGIN_FAILED");
+    $("driverCodeInput").value="";startApp();
+  }catch(e){
+    const message=e.message==="TOO_MANY_ATTEMPTS"?"Too many attempts. Wait 10 minutes and try again.":e.message==="SHOP_INACTIVE"?"This shop's subscription is inactive.":"This code is invalid, expired, or has already been used.";
+    msg("driverLoginMessage",message,"error");
+  }finally{$("driverLoginBtn").disabled=false}
+};
+$("driverLogoutBtn").onclick=async()=>{try{await fetch("/api/driver/logout",{method:"POST"})}finally{location.reload()}};
+checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
 </script>
 

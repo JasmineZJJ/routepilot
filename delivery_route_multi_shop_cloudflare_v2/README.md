@@ -1,58 +1,48 @@
-# Delivery Route — Multi-Shop Cloudflare Generator
+# Route Pilot — Multi-Shop Worker
 
-GitHub stores the shop list, but not the real Google API keys.
+One Cloudflare Worker generates isolated delivery sites, a private platform Admin, and one Shop Manager portal per store.
 
-## shops.csv
+## Access model
+
+- `/admin/` — platform Admin, protected by Cloudflare Access.
+- `/manage/<site_name>/` — shop owner portal using a shop-specific manager code.
+- `/<site_name>/` — driver page using one-time six-digit codes.
+- Each protected shop has three driver slots.
+- Driver codes work once and expire after 30 minutes if unused.
+- Driver sessions last 12 hours unless revoked earlier.
+- Sessions are bound to one immutable `shop_id` and cannot cross shops.
+- Inactive subscriptions cannot plan routes, even with old pages or cookies.
+
+## Shop registry
 
 ```csv
-shop_id,shop_name,eircode,site_name
-S0001,Kildare Store,R51 K573,kildare
-S0002,Naas Store,W91 XXXX,naas
+shop_id,shop_name,eircode,site_name,status,access_mode
+S0001,Kildare Store,R51 K573,kildare,active,protected
 ```
 
-## API keys
+Use `protected` for production subscriptions. `open` is a legacy/public mode where anyone with the URL can use an active shop.
 
-Store the real keys in Cloudflare Environment Variables.
-
-Recommended variable:
-
-`SHOP_API_KEYS_JSON`
-
-Example:
-
-```json
-{"S0001":"GOOGLE_KEY_1","S0002":"GOOGLE_KEY_2"}
-```
-
-You can also use separate variables:
-
-`GOOGLE_API_KEY_S0001`
-
-`GOOGLE_API_KEY_S0002`
-
-## Cloudflare build settings
-
-Build command:
+## Build
 
 ```text
 python3 generate.py
 ```
 
-Build output directory:
+This creates driver pages, manager pages, the platform Admin and `worker-shop-config.js`. Edit shared driver UI in `template/` and shared manager UI in `manager-template/`.
 
-```text
-builds
-```
+## Required Cloudflare resources
 
-Root directory: leave blank.
+- KV binding `AUTH_KV` (declared in `wrangler.jsonc`; current Workers Builds can provision it automatically).
+- Secret `AUTH_SIGNING_SECRET` containing a long random value.
+- One Google secret per active shop, for example `GOOGLE_API_KEY_S0001`.
 
-## Add a shop
+Never commit real secrets to GitHub.
 
-1. Add one row to `shops.csv`.
-2. Add its API key to Cloudflare.
-3. Commit to GitHub.
-4. Cloudflare rebuilds all shop pages automatically.
+## First use
 
-Only edit the master website inside `template/`.
+1. Confirm Cloudflare Access protects `/admin/*`.
+2. Open `/admin/` and choose **SET / RESET MANAGER CODE**.
+3. Copy the code shown once and give it to the owner with `/manage/<site_name>/`.
+4. The owner signs in and generates codes for available driver slots.
 
-Cloudflare deployment test
+Resetting a manager code invalidates older manager sessions on their next request.

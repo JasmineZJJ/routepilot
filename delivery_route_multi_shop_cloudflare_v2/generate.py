@@ -3,6 +3,7 @@ import csv, shutil, os, json, re, html
 
 ROOT=Path(__file__).resolve().parent
 TEMPLATE=ROOT/"template"
+MANAGER_TEMPLATE=ROOT/"manager-template"
 SHOPS=ROOT/"shops.csv"
 BUILDS=ROOT/"builds"
 
@@ -57,12 +58,17 @@ def main():
         if status not in {"active","inactive"}:
             raise SystemExit(f"Invalid status for {sid}: {status}. Use active or inactive.")
 
+        access_mode=(row.get("access_mode") or "protected").strip().lower()
+        if access_mode not in {"protected","open"}:
+            raise SystemExit(f"Invalid access_mode for {sid}: {access_mode}. Use protected or open.")
+
         shop={
             "SHOP_ID":sid,
             "SHOP_NAME":row.get("shop_name","").strip(),
             "SHOP_EIRCODE":clean_eircode(row.get("eircode","")),
             "SITE_NAME":site_name,
             "STATUS":status,
+            "ACCESS_MODE":access_mode,
         }
         shops.append(shop)
 
@@ -80,12 +86,6 @@ def main():
             if p.is_file():
                 replace_tokens(p,vals)
 
-        sw=out/"service-worker.js"
-        if sw.exists():
-            s=sw.read_text(encoding="utf-8")
-            s=re.sub(r"delivery-route-[A-Za-z0-9_-]+",f"delivery-route-{sid}",s)
-            sw.write_text(s,encoding="utf-8")
-
         active_count += 1
         print(f"Generated {sid}: {vals['SHOP_NAME']} · {vals['SHOP_EIRCODE']} → /{site_name}/")
 
@@ -97,6 +97,7 @@ def main():
             "eircode":shop["SHOP_EIRCODE"],
             "siteName":shop["SITE_NAME"],
             "status":shop["STATUS"],
+            "accessMode":shop["ACCESS_MODE"],
         }
         for shop in shops
     }
@@ -124,6 +125,14 @@ def main():
     admin_dir=BUILDS/"admin"
     admin_dir.mkdir(parents=True,exist_ok=True)
 
+    # One manager portal design is generated per shop, with a fixed immutable Shop ID.
+    for shop in shops:
+        manager_out=BUILDS/"manage"/shop["SITE_NAME"]
+        shutil.copytree(MANAGER_TEMPLATE,manager_out)
+        for p in manager_out.rglob("*"):
+            if p.is_file():
+                replace_tokens(p,shop)
+
     shop_cards=[]
     for shop in shops:
         sid=shop["SHOP_ID"]
@@ -139,7 +148,11 @@ def main():
         search_text=html.escape(f"{sid} {name} {eircode} {site}".lower(), quote=True)
 
         if status=="active":
-            action=f'<a class="open-btn" href="/{safe_site}/" target="_blank" rel="noopener">OPEN SHOP</a>'
+            action=f'''<div class="actions">
+              <a class="open-btn" href="/{safe_site}/" target="_blank" rel="noopener">OPEN SHOP</a>
+              <a class="manage-btn" href="/manage/{safe_site}/" target="_blank" rel="noopener">SHOP MANAGER</a>
+              <button class="code-btn" type="button" data-shop-id="{safe_sid}" data-shop-name="{safe_name}">SET / RESET MANAGER CODE</button>
+            </div>'''
         else:
             action='<div class="inactive-note">PUBLIC SITE DISABLED</div>'
 
@@ -187,6 +200,10 @@ h2{{font-size:20px;margin:0 0 8px}}
 .slug{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#888;margin-bottom:20px;word-break:break-all}}
 .open-btn{{display:block;text-align:center;text-decoration:none;background:#111;color:#fff;padding:13px 16px;border-radius:12px;font-size:13px;font-weight:800}}
 .open-btn:hover{{opacity:.88}}
+.actions{{display:grid;gap:8px}}
+.manage-btn,.code-btn{{display:block;width:100%;text-align:center;text-decoration:none;padding:12px 14px;border-radius:12px;font-size:12px;font-weight:800}}
+.manage-btn{{background:#e8f7ed;color:#176b37}}
+.code-btn{{border:1px solid #d8dbe0;background:#fff;color:#111;cursor:pointer}}
 .inactive-note{{text-align:center;background:#eee;color:#777;padding:13px 16px;border-radius:12px;font-size:12px;font-weight:800}}
 .empty{{display:none;background:#fff;border:1px dashed #ccc;border-radius:18px;padding:28px;text-align:center;color:#777}}
 @media(max-width:600px){{.header{{display:block}}.count{{margin-top:10px}}}}
@@ -243,6 +260,28 @@ buttons.forEach(btn=>btn.addEventListener("click",()=>{{
   filter=btn.dataset.filter;
   buttons.forEach(b=>b.classList.toggle("active",b===btn));
   applyFilters();
+}}));
+
+document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click",async()=>{{
+  if(!confirm(`Reset the manager code for ${{btn.dataset.shopName}}? Any previous manager code will stop working.`))return;
+  btn.disabled=true;
+  const original=btn.textContent;
+  btn.textContent="GENERATING…";
+  try{{
+    const response=await fetch("/admin/api/manager-code",{{
+      method:"POST",
+      headers:{{"Content-Type":"application/json"}},
+      body:JSON.stringify({{shopId:btn.dataset.shopId}})
+    }});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.code||"Could not generate code");
+    prompt("Copy this manager code now. It is only shown once:",data.managerCode);
+  }}catch(error){{
+    alert(error.message||"Could not generate manager code.");
+  }}finally{{
+    btn.disabled=false;
+    btn.textContent=original;
+  }}
 }}));
 </script>
 </body>

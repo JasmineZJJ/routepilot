@@ -8,6 +8,272 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{
   }
 });
 
+const DRIVER_SESSION_SECONDS=12*60*60;
+const MANAGER_SESSION_SECONDS=30*24*60*60;
+const DRIVER_CODE_SECONDS=30*60;
+const MAX_DRIVER_SLOTS=3;
+
+function cookieValue(request,name){
+  const raw=request.headers.get("Cookie")||"";
+  for(const part of raw.split(";")){
+    const [key,...rest]=part.trim().split("=");
+    if(key===name)return decodeURIComponent(rest.join("="));
+  }
+  return "";
+}
+
+function cookieHeader(name,value,maxAge){
+  return `${name}=${encodeURIComponent(value)}; Path=/; Max-Age=${maxAge}; HttpOnly; Secure; SameSite=Lax`;
+}
+
+function jsonWithCookie(data,status,name,value,maxAge){
+  const response=json(data,status);
+  response.headers.set("Set-Cookie",cookieHeader(name,value,maxAge));
+  return response;
+}
+
+function bytesToBase64Url(bytes){
+  let raw="";
+  for(const byte of bytes)raw+=String.fromCharCode(byte);
+  return btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
+}
+
+function randomToken(size=32){
+  const bytes=new Uint8Array(size);
+  crypto.getRandomValues(bytes);
+  return bytesToBase64Url(bytes);
+}
+
+function randomDriverCode(){
+  const bytes=new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0]%1000000).padStart(6,"0");
+}
+
+function randomManagerCode(){
+  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes=new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  return [...bytes].map(x=>alphabet[x%alphabet.length]).join("");
+}
+
+async function hmacHex(secret,value){
+  if(!secret)throw new Error("AUTH_SIGNING_SECRET_MISSING");
+  const enc=new TextEncoder();
+  const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const signed=await crypto.subtle.sign("HMAC",key,enc.encode(value));
+  return [...new Uint8Array(signed)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+function requireAuthStorage(env){
+  if(!env.AUTH_KV)throw new Error("AUTH_KV_MISSING");
+  if(!env.AUTH_SIGNING_SECRET)throw new Error("AUTH_SIGNING_SECRET_MISSING");
+}
+
+function shopAccessRequired(shop){
+  return (shop?.accessMode||"protected")==="protected";
+}
+
+async function readJsonKV(env,key){
+  const value=await env.AUTH_KV.get(key,"json");
+  return value||null;
+}
+
+async function getSlot(env,shopId,slot){
+  const item=await readJsonKV(env,`slot:${shopId}:${slot}`);
+  if(!item)return null;
+  if(Number(item.expiresAt)<=Date.now()){
+    await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);
+    if(item.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
+    if(item.sessionHash)await env.AUTH_KV.delete(`driver_session:${item.sessionHash}`);
+    return null;
+  }
+  return item;
+}
+
+async function verifyDriver(request,env,shopId){
+  const shop=SHOPS[shopId];
+  if(!shop || !shopAccessRequired(shop))return Boolean(shop);
+  requireAuthStorage(env);
+  const token=cookieValue(request,"rp_driver");
+  if(!token)return false;
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
+  const session=await readJsonKV(env,`driver_session:${tokenHash}`);
+  if(!session || session.shopId!==shopId || Number(session.expiresAt)<=Date.now())return false;
+  const slot=await getSlot(env,shopId,Number(session.slot));
+  return Boolean(slot && slot.sessionHash===tokenHash);
+}
+
+async function verifyManager(request,env,shopId){
+  requireAuthStorage(env);
+  const token=cookieValue(request,"rp_manager");
+  if(!token)return false;
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-session|${token}`);
+  const session=await readJsonKV(env,`manager_session:${tokenHash}`);
+  if(!session || session.shopId!==shopId || Number(session.expiresAt)<=Date.now())return false;
+  const record=await readJsonKV(env,`manager:${shopId}`);
+  return Boolean(record && Number(record.version)===Number(session.version));
+}
+
+async function handleDriverSession(request,env,url){
+  const shopId=String(url.searchParams.get("shopId")||"").trim();
+  const shop=SHOPS[shopId];
+  if(!shop)return json({code:"UNKNOWN_SHOP"},404);
+  if(shop.status!=="active")return json({code:"SHOP_INACTIVE",authenticated:false},403);
+  if(!shopAccessRequired(shop))return json({authenticated:true,accessMode:"open",shopId},200);
+  try{
+    return json({authenticated:await verifyDriver(request,env,shopId),accessMode:"protected",shopId},200);
+  }catch(e){
+    return json({code:e.message||"AUTH_CONFIGURATION_ERROR",authenticated:false},500);
+  }
+}
+
+async function handleDriverLogin(request,env){
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  let payload;
+  try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const shopId=String(payload?.shopId||"").trim();
+  const code=String(payload?.code||"").replace(/\D/g,"");
+  const shop=SHOPS[shopId];
+  if(!shop)return json({code:"UNKNOWN_SHOP"},404);
+  if(shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
+  if(!shopAccessRequired(shop))return json({ok:true,accessMode:"open"},200);
+  if(code.length!==6)return json({code:"INVALID_DRIVER_CODE"},401);
+
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const attemptKey=`login_attempt:${shopId}:${ip}`;
+  const attempts=Number(await env.AUTH_KV.get(attemptKey)||0);
+  if(attempts>=10)return json({code:"TOO_MANY_ATTEMPTS"},429);
+  await env.AUTH_KV.put(attemptKey,String(attempts+1),{expirationTtl:600});
+
+  const codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-code|${shopId}|${code}`);
+  const pending=await readJsonKV(env,`driver_code:${shopId}:${codeHash}`);
+  if(!pending || Number(pending.expiresAt)<=Date.now())return json({code:"INVALID_DRIVER_CODE"},401);
+  const slotNumber=Number(pending.slot);
+  const slot=await getSlot(env,shopId,slotNumber);
+  if(!slot || slot.codeHash!==codeHash)return json({code:"INVALID_DRIVER_CODE"},401);
+
+  const token=randomToken();
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
+  const now=Date.now();
+  const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
+  const session={shopId,slot:slotNumber,createdAt:now,expiresAt};
+  await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.delete(`driver_code:${shopId}:${codeHash}`);
+  await env.AUTH_KV.delete(attemptKey);
+  return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
+}
+
+async function handleDriverLogout(request,env){
+  const token=cookieValue(request,"rp_driver");
+  if(token && env.AUTH_KV && env.AUTH_SIGNING_SECRET){
+    const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
+    const session=await readJsonKV(env,`driver_session:${tokenHash}`);
+    if(session){
+      await env.AUTH_KV.delete(`slot:${session.shopId}:${session.slot}`);
+      await env.AUTH_KV.delete(`driver_session:${tokenHash}`);
+    }
+  }
+  return jsonWithCookie({ok:true},200,"rp_driver","",0);
+}
+
+async function handleManagerLogin(request,env){
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  let payload;
+  try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const shopId=String(payload?.shopId||"").trim();
+  const code=String(payload?.code||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const shop=SHOPS[shopId];
+  if(!shop)return json({code:"UNKNOWN_SHOP"},404);
+  const record=await readJsonKV(env,`manager:${shopId}`);
+  if(!record)return json({code:"MANAGER_NOT_CONFIGURED"},403);
+  const hash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-code|${shopId}|${code}`);
+  if(hash!==record.codeHash)return json({code:"INVALID_MANAGER_CODE"},401);
+  const token=randomToken();
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-session|${token}`);
+  const now=Date.now();
+  const expiresAt=now+MANAGER_SESSION_SECONDS*1000;
+  await env.AUTH_KV.put(`manager_session:${tokenHash}`,JSON.stringify({shopId,version:record.version,createdAt:now,expiresAt}),{expirationTtl:MANAGER_SESSION_SECONDS});
+  return jsonWithCookie({ok:true,shopId,expiresAt},200,"rp_manager",token,MANAGER_SESSION_SECONDS);
+}
+
+async function managerStatus(env,shopId){
+  const slots=[];
+  for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+    const item=await getSlot(env,shopId,slot);
+    slots.push(item?{slot,status:item.status,createdAt:item.createdAt||null,expiresAt:item.expiresAt}: {slot,status:"available",createdAt:null,expiresAt:null});
+  }
+  return slots;
+}
+
+async function handleManagerApi(request,env,url){
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  let payload={};
+  if(request.method==="POST"){
+    try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  }
+  const shopId=String(payload.shopId||url.searchParams.get("shopId")||"").trim();
+  const shop=SHOPS[shopId];
+  if(!shop)return json({code:"UNKNOWN_SHOP"},404);
+  if(!await verifyManager(request,env,shopId))return json({code:"MANAGER_AUTH_REQUIRED"},401);
+
+  if(url.pathname==="/api/manager/status"){
+    return json({ok:true,shopId,shopName:shop.name,status:shop.status,accessMode:shop.accessMode||"protected",slots:await managerStatus(env,shopId)});
+  }
+  if(url.pathname==="/api/manager/generate-codes"){
+    const codes=[];
+    const now=Date.now();
+    for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+      if(await getSlot(env,shopId,slot))continue;
+      let code,codeHash;
+      do{
+        code=randomDriverCode();
+        codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-code|${shopId}|${code}`);
+      }while(await env.AUTH_KV.get(`driver_code:${shopId}:${codeHash}`));
+      const expiresAt=now+DRIVER_CODE_SECONDS*1000;
+      await env.AUTH_KV.put(`driver_code:${shopId}:${codeHash}`,JSON.stringify({slot,expiresAt}),{expirationTtl:DRIVER_CODE_SECONDS});
+      await env.AUTH_KV.put(`slot:${shopId}:${slot}`,JSON.stringify({status:"code",codeHash,createdAt:now,expiresAt}),{expirationTtl:DRIVER_CODE_SECONDS});
+      codes.push({slot,code,expiresAt});
+    }
+    return json({ok:true,codes,slots:await managerStatus(env,shopId)});
+  }
+  if(url.pathname==="/api/manager/revoke"){
+    const slotNumber=Number(payload.slot);
+    if(slotNumber<1 || slotNumber>MAX_DRIVER_SLOTS)return json({code:"INVALID_SLOT"},400);
+    const slot=await getSlot(env,shopId,slotNumber);
+    if(slot?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${slot.codeHash}`);
+    if(slot?.sessionHash)await env.AUTH_KV.delete(`driver_session:${slot.sessionHash}`);
+    await env.AUTH_KV.delete(`slot:${shopId}:${slotNumber}`);
+    return json({ok:true,slots:await managerStatus(env,shopId)});
+  }
+  if(url.pathname==="/api/manager/revoke-all"){
+    for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
+      const item=await getSlot(env,shopId,slot);
+      if(item?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
+      if(item?.sessionHash)await env.AUTH_KV.delete(`driver_session:${item.sessionHash}`);
+      await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);
+    }
+    return json({ok:true,slots:await managerStatus(env,shopId)});
+  }
+  return json({code:"NOT_FOUND"},404);
+}
+
+async function handleAdminManagerCode(request,env){
+  if(!request.headers.get("Cf-Access-Jwt-Assertion"))return json({code:"ADMIN_ACCESS_REQUIRED"},401);
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  let payload;
+  try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const shopId=String(payload?.shopId||"").trim();
+  if(!SHOPS[shopId])return json({code:"UNKNOWN_SHOP"},404);
+  const existing=await readJsonKV(env,`manager:${shopId}`);
+  const code=randomManagerCode();
+  const codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-code|${shopId}|${code}`);
+  const version=Number(existing?.version||0)+1;
+  await env.AUTH_KV.put(`manager:${shopId}`,JSON.stringify({codeHash,version,updatedAt:Date.now()}));
+  return json({ok:true,shopId,managerCode:code,version});
+}
+
 function normaliseEircode(value){
   const raw=String(value||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
   return raw.length===7 ? raw.slice(0,3)+" "+raw.slice(3) : "";
@@ -162,6 +428,12 @@ async function handlePlan(request,env){
   if(!shop)return json({code:"UNKNOWN_SHOP",shopId,knownShopCount:Object.keys(SHOPS).length},404);
   if(shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
 
+  try{
+    if(!await verifyDriver(request,env,shopId))return json({code:"DRIVER_AUTH_REQUIRED"},401);
+  }catch(e){
+    return json({code:e.message||"AUTH_CONFIGURATION_ERROR"},500);
+  }
+
   // Same-origin browser check + shop-path check.
   const referer=request.headers.get("Referer");
   if(referer){
@@ -213,6 +485,36 @@ async function handlePlan(request,env){
 export default {
   async fetch(request,env){
     const url=new URL(request.url);
+
+    if(url.pathname==="/api/driver/session"){
+      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleDriverSession(request,env,url);
+    }
+
+    if(url.pathname==="/api/driver/login"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleDriverLogin(request,env);
+    }
+
+    if(url.pathname==="/api/driver/logout"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleDriverLogout(request,env);
+    }
+
+    if(url.pathname==="/api/manager/login"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleManagerLogin(request,env);
+    }
+
+    if(url.pathname.startsWith("/api/manager/")){
+      if(!["GET","POST"].includes(request.method))return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleManagerApi(request,env,url);
+    }
+
+    if(url.pathname==="/admin/api/manager-code"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleAdminManagerCode(request,env);
+    }
 
     if(url.pathname==="/api/shop-status"){
       if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
