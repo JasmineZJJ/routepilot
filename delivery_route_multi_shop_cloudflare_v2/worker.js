@@ -508,6 +508,17 @@ function shopStatus(shopId,env){
   };
 }
 
+function resolveAppShop(value){
+  const code=String(value||"").trim().toLowerCase();
+  if(!code)return null;
+  for(const [shopId,shop] of Object.entries(SHOPS)){
+    if(shopId.toLowerCase()===code || String(shop.siteName||"").toLowerCase()===code){
+      return {shopId,shop};
+    }
+  }
+  return null;
+}
+
 async function handlePlan(request,env){
   let payload;
   try{
@@ -622,6 +633,14 @@ export default {
       const status=shopStatus(shopId,env);
       if(!status.exists)return json({...status,code:"UNKNOWN_SHOP"},404);
       return json(status,200);
+    }
+
+    if(url.pathname==="/api/app/resolve-shop"){
+      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
+      const match=resolveAppShop(url.searchParams.get("code"));
+      if(!match)return json({code:"UNKNOWN_SHOP"},404);
+      if(match.shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
+      return json({ok:true,shopId:match.shopId,shopName:match.shop.name,siteName:match.shop.siteName},200);
     }
 
     if(url.pathname==="/api/plan"){

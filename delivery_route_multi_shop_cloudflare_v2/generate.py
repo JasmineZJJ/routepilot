@@ -4,6 +4,7 @@ import csv, shutil, os, json, re, html
 ROOT=Path(__file__).resolve().parent
 TEMPLATE=ROOT/"template"
 MANAGER_TEMPLATE=ROOT/"manager-template"
+APP_TEMPLATE=ROOT/"app-template"
 SHOPS=ROOT/"shops.csv"
 BUILDS=ROOT/"builds"
 
@@ -133,6 +134,10 @@ def main():
     # Generate private admin dashboard at /admin/
     admin_dir=BUILDS/"admin"
     admin_dir.mkdir(parents=True,exist_ok=True)
+
+    # Generate the shared mobile-app entry page at /app/.
+    app_dir=BUILDS/"app"
+    shutil.copytree(APP_TEMPLATE,app_dir)
 
     # One manager portal design is generated per shop, with a fixed immutable Shop ID.
     for shop in shops:
