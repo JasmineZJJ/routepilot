@@ -131,6 +131,20 @@ async function verifyDriver(request,env,shopId){
   return Boolean(slot && slot.sessionHash===tokenHash);
 }
 
+async function verifiedDriverContext(request,env,shopId){
+  const shop=SHOPS[shopId];
+  if(!shop || !shopAccessRequired(shop))return null;
+  requireAuthStorage(env);
+  const token=cookieValue(request,"rp_driver");if(!token)return null;
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
+  const session=await readJsonKV(env,`driver_session:${tokenHash}`);
+  if(!session || session.shopId!==shopId || Number(session.expiresAt)<=Date.now())return null;
+  if(Number(session.slot)<1 || Number(session.slot)>maxDriverSlots(shop))return null;
+  const slot=await getSlot(env,shopId,Number(session.slot));
+  if(!slot || slot.sessionHash!==tokenHash)return null;
+  return {tokenHash,session,slot};
+}
+
 async function verifyManager(request,env,shopId){
   requireAuthStorage(env);
   const token=cookieValue(request,"rp_manager");
@@ -186,9 +200,9 @@ async function handleDriverLogin(request,env){
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
   const now=Date.now();
   const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
-  const session={shopId,slot:slotNumber,driverName,createdAt:now,expiresAt};
+  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,createdAt:now,expiresAt};
   await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
-  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
   await env.AUTH_KV.delete(`driver_code:${shopId}:${codeHash}`);
   await env.AUTH_KV.delete(attemptKey);
   return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
@@ -205,6 +219,35 @@ async function handleDriverLogout(request,env){
     }
   }
   return jsonWithCookie({ok:true},200,"rp_driver","",0);
+}
+
+async function handleDriverActivity(request,env){
+  let payload;try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const shopId=String(payload?.shopId||"").trim();
+  if(!SHOPS[shopId])return json({code:"UNKNOWN_SHOP"},404);
+  let context;try{context=await verifiedDriverContext(request,env,shopId)}catch(e){return json({code:e.message},500)}
+  if(!context)return json({code:"DRIVER_AUTH_REQUIRED"},401);
+  const {session,slot}=context;
+  const updated={...slot};
+  if(payload.deliveredDelta!==undefined){
+    const delta=Number(payload.deliveredDelta);
+    if(!Number.isInteger(delta)||Math.abs(delta)>100)return json({code:"INVALID_DELIVERY_DELTA"},400);
+    updated.deliveredCount=Math.max(0,Number(updated.deliveredCount||0)+delta);
+  }
+  if(payload.remainingCount!==undefined){
+    const remainingCount=Number(payload.remainingCount);
+    if(!Number.isInteger(remainingCount)||remainingCount<0||remainingCount>500)return json({code:"INVALID_REMAINING_COUNT"},400);
+    updated.remainingCount=remainingCount;
+  }
+  if(payload.location!==undefined){
+    const latitude=Number(payload.location?.latitude),longitude=Number(payload.location?.longitude),accuracy=Number(payload.location?.accuracy);
+    if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return json({code:"INVALID_LOCATION"},400);
+    updated.location={latitude,longitude,accuracy:Number.isFinite(accuracy)?Math.max(0,Math.round(accuracy)):null};
+    updated.locationUpdatedAt=Date.now();
+  }
+  const ttl=Math.max(60,Math.ceil((Number(session.expiresAt)-Date.now())/1000));
+  await env.AUTH_KV.put(`slot:${shopId}:${session.slot}`,JSON.stringify(updated),{expirationTtl:ttl});
+  return json({ok:true,deliveredCount:Number(updated.deliveredCount||0),locationUpdatedAt:updated.locationUpdatedAt||null});
 }
 
 async function handleManagerLogin(request,env){
@@ -232,7 +275,7 @@ async function managerStatus(env,shopId){
   for(let slot=1;slot<=maxDriverSlots(SHOPS[shopId]);slot++){
     const item=await getSlot(env,shopId,slot);
     const code=item?.status==="code" ? await decryptCode(env.AUTH_SIGNING_SECRET,item.encryptedCode) : null;
-    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,createdAt:null,expiresAt:null,code:null});
+    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null,code:null});
   }
   return slots;
 }
@@ -540,6 +583,11 @@ export default {
     if(url.pathname==="/api/driver/logout"){
       if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleDriverLogout(request,env);
+    }
+
+    if(url.pathname==="/api/driver/activity"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleDriverActivity(request,env);
     }
 
     if(url.pathname==="/api/manager/login"){
