@@ -38,6 +38,13 @@ function bytesToBase64Url(bytes){
   return btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 }
 
+function base64UrlToBytes(value){
+  const normal=value.replace(/-/g,"+").replace(/_/g,"/");
+  const padded=normal+"=".repeat((4-normal.length%4)%4);
+  const raw=atob(padded);
+  return Uint8Array.from(raw,ch=>ch.charCodeAt(0));
+}
+
 function randomToken(size=32){
   const bytes=new Uint8Array(size);
   crypto.getRandomValues(bytes);
@@ -50,19 +57,33 @@ function randomDriverCode(){
   return String(bytes[0]%1000000).padStart(6,"0");
 }
 
-function randomManagerCode(){
-  const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  const bytes=new Uint8Array(12);
-  crypto.getRandomValues(bytes);
-  return [...bytes].map(x=>alphabet[x%alphabet.length]).join("");
-}
-
 async function hmacHex(secret,value){
   if(!secret)throw new Error("AUTH_SIGNING_SECRET_MISSING");
   const enc=new TextEncoder();
   const key=await crypto.subtle.importKey("raw",enc.encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
   const signed=await crypto.subtle.sign("HMAC",key,enc.encode(value));
   return [...new Uint8Array(signed)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+async function encryptionKey(secret){
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(secret));
+  return crypto.subtle.importKey("raw",digest,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+
+async function encryptCode(secret,value){
+  const iv=new Uint8Array(12);
+  crypto.getRandomValues(iv);
+  const encrypted=await crypto.subtle.encrypt({name:"AES-GCM",iv},await encryptionKey(secret),new TextEncoder().encode(value));
+  return `${bytesToBase64Url(iv)}.${bytesToBase64Url(new Uint8Array(encrypted))}`;
+}
+
+async function decryptCode(secret,value){
+  if(!value || !value.includes("."))return null;
+  const [iv,ciphertext]=value.split(".");
+  try{
+    const decrypted=await crypto.subtle.decrypt({name:"AES-GCM",iv:base64UrlToBytes(iv)},await encryptionKey(secret),base64UrlToBytes(ciphertext));
+    return new TextDecoder().decode(decrypted);
+  }catch(e){return null}
 }
 
 function requireAuthStorage(env){
@@ -202,7 +223,8 @@ async function managerStatus(env,shopId){
   const slots=[];
   for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
     const item=await getSlot(env,shopId,slot);
-    slots.push(item?{slot,status:item.status,createdAt:item.createdAt||null,expiresAt:item.expiresAt}: {slot,status:"available",createdAt:null,expiresAt:null});
+    const code=item?.status==="code" ? await decryptCode(env.AUTH_SIGNING_SECRET,item.encryptedCode) : null;
+    slots.push(item?{slot,status:item.status,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",createdAt:null,expiresAt:null,code:null});
   }
   return slots;
 }
@@ -232,8 +254,9 @@ async function handleManagerApi(request,env,url){
         codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-code|${shopId}|${code}`);
       }while(await env.AUTH_KV.get(`driver_code:${shopId}:${codeHash}`));
       const expiresAt=now+DRIVER_CODE_SECONDS*1000;
+      const encryptedCode=await encryptCode(env.AUTH_SIGNING_SECRET,code);
       await env.AUTH_KV.put(`driver_code:${shopId}:${codeHash}`,JSON.stringify({slot,expiresAt}),{expirationTtl:DRIVER_CODE_SECONDS});
-      await env.AUTH_KV.put(`slot:${shopId}:${slot}`,JSON.stringify({status:"code",codeHash,createdAt:now,expiresAt}),{expirationTtl:DRIVER_CODE_SECONDS});
+      await env.AUTH_KV.put(`slot:${shopId}:${slot}`,JSON.stringify({status:"code",codeHash,encryptedCode,createdAt:now,expiresAt}),{expirationTtl:DRIVER_CODE_SECONDS});
       codes.push({slot,code,expiresAt});
     }
     return json({ok:true,codes,slots:await managerStatus(env,shopId)});
@@ -266,12 +289,13 @@ async function handleAdminManagerCode(request,env){
   try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
   const shopId=String(payload?.shopId||"").trim();
   if(!SHOPS[shopId])return json({code:"UNKNOWN_SHOP"},404);
+  const code=String(payload?.managerCode||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(code.length<6 || code.length>20)return json({code:"INVALID_MANAGER_CODE_FORMAT"},400);
   const existing=await readJsonKV(env,`manager:${shopId}`);
-  const code=randomManagerCode();
   const codeHash=await hmacHex(env.AUTH_SIGNING_SECRET,`manager-code|${shopId}|${code}`);
   const version=Number(existing?.version||0)+1;
   await env.AUTH_KV.put(`manager:${shopId}`,JSON.stringify({codeHash,version,updatedAt:Date.now()}));
-  return json({ok:true,shopId,managerCode:code,version});
+  return json({ok:true,shopId,version});
 }
 
 function normaliseEircode(value){

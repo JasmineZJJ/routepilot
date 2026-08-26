@@ -44,9 +44,9 @@ The wildcard is required because manager-code creation uses `/admin/api/manager-
 ## Initialise a shop
 
 1. Open `/admin/`.
-2. Click **SET / RESET MANAGER CODE**.
-3. Copy the manager code shown once.
-4. Give it to the owner with `/manage/<site_name>/`.
+2. Ask the owner to choose a 6–20 character letter/number code.
+3. Click **SET / CHANGE MANAGER CODE** and enter the owner's chosen code.
+4. Give the owner `/manage/<site_name>/`.
 5. The owner generates up to three temporary driver codes.
 
 ## Suspend a subscription

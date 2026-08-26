@@ -24,7 +24,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
 
   <section id="loginCard" class="card">
     <label class="label" for="managerCode">MANAGER CODE</label>
-    <input id="managerCode" class="input" maxlength="12" autocomplete="one-time-code" placeholder="ENTER CODE">
+    <input id="managerCode" class="input" minlength="6" maxlength="20" autocomplete="one-time-code" placeholder="ENTER CODE">
     <div style="height:9px"></div>
     <button id="loginBtn" class="primary" type="button">SIGN IN</button>
     <div id="loginMessage" class="message"></div>
@@ -40,7 +40,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
       <div class="label">DRIVER ACCESS CODES</div>
       <button id="generateBtn" class="green" type="button">GENERATE CODES FOR AVAILABLE SLOTS</button>
       <div id="newCodes" class="codes"></div>
-      <div class="hint">Each six-digit code works once and expires after 30 minutes if unused. Copy the codes before leaving this page.</div>
+      <div class="hint">Each six-digit code works once and expires after 30 minutes if unused. Unused codes remain visible here until used or expired.</div>
     </div>
 
     <div class="card">
@@ -78,13 +78,21 @@ function renderSlots(slots){
     $("slots").appendChild(div);
   });
 }
+function renderCodes(slots){
+  $("newCodes").innerHTML="";
+  slots.filter(item=>item.status==="code"&&item.code).forEach(item=>{
+    const div=document.createElement("div");div.className="code";
+    div.innerHTML=`<div><span>DRIVER ${item.slot}</span><br><strong>${item.code}</strong></div><span>ONE USE<br>30 MIN</span>`;
+    $("newCodes").appendChild(div);
+  });
+}
 async function loadDashboard(){
   try{
     const data=await api(`/api/manager/status?shopId=${encodeURIComponent(SHOP_ID)}`);
     $("loginCard").classList.add("hidden");$("dashboard").classList.remove("hidden");
     $("shopStatus").textContent=data.status==="active"?"Subscription active":"Subscription inactive";
     $("statusBadge").textContent=data.status.toUpperCase();
-    renderSlots(data.slots);
+    renderSlots(data.slots);renderCodes(data.slots);
   }catch(e){
     if(e.status!==401)showMessage("loginMessage",e.message);
   }
@@ -98,22 +106,21 @@ $("loginBtn").onclick=async()=>{
   finally{$("loginBtn").disabled=false}
 };
 $("generateBtn").onclick=async()=>{
-  $("generateBtn").disabled=true;$("newCodes").innerHTML="";
+  $("generateBtn").disabled=true;
   try{
     const data=await api("/api/manager/generate-codes",{method:"POST",body:JSON.stringify({shopId:SHOP_ID})});
-    if(!data.codes.length){showMessage("dashboardMessage","All three driver slots are currently occupied.");return}
-    data.codes.forEach(item=>{const div=document.createElement("div");div.className="code";div.innerHTML=`<div><span>DRIVER ${item.slot}</span><br><strong>${item.code}</strong></div><span>ONE USE<br>30 MIN</span>`;$("newCodes").appendChild(div)});
-    renderSlots(data.slots);
+    renderSlots(data.slots);renderCodes(data.slots);
+    if(!data.codes.length)showMessage("dashboardMessage","No available slots. Existing unused codes are still shown.");
   }catch(e){showMessage("dashboardMessage",e.message)}finally{$("generateBtn").disabled=false}
 };
 async function revoke(slot){
   if(!confirm(`Log out Driver ${slot} and free this slot?`))return;
-  try{const data=await api("/api/manager/revoke",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,slot})});renderSlots(data.slots);$("newCodes").innerHTML=""}
+  try{const data=await api("/api/manager/revoke",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,slot})});renderSlots(data.slots);renderCodes(data.slots)}
   catch(e){showMessage("dashboardMessage",e.message)}
 }
 $("revokeAllBtn").onclick=async()=>{
   if(!confirm("Log out all drivers and cancel all unused codes?"))return;
-  try{const data=await api("/api/manager/revoke-all",{method:"POST",body:JSON.stringify({shopId:SHOP_ID})});renderSlots(data.slots);$("newCodes").innerHTML="";showMessage("dashboardMessage","All driver slots are now available.","ok")}
+  try{const data=await api("/api/manager/revoke-all",{method:"POST",body:JSON.stringify({shopId:SHOP_ID})});renderSlots(data.slots);renderCodes(data.slots);showMessage("dashboardMessage","All driver slots are now available.","ok")}
   catch(e){showMessage("dashboardMessage",e.message)}
 };
 loadDashboard();

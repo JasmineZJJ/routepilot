@@ -151,7 +151,7 @@ def main():
             action=f'''<div class="actions">
               <a class="open-btn" href="/{safe_site}/" target="_blank" rel="noopener">OPEN SHOP</a>
               <a class="manage-btn" href="/manage/{safe_site}/" target="_blank" rel="noopener">SHOP MANAGER</a>
-              <button class="code-btn" type="button" data-shop-id="{safe_sid}" data-shop-name="{safe_name}">SET / RESET MANAGER CODE</button>
+              <button class="code-btn" type="button" data-shop-id="{safe_sid}" data-shop-name="{safe_name}">SET / CHANGE MANAGER CODE</button>
             </div>'''
         else:
             action='<div class="inactive-note">PUBLIC SITE DISABLED</div>'
@@ -263,21 +263,25 @@ buttons.forEach(btn=>btn.addEventListener("click",()=>{{
 }}));
 
 document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click",async()=>{{
-  if(!confirm(`Reset the manager code for ${{btn.dataset.shopName}}? Any previous manager code will stop working.`))return;
+  const entered=prompt(`Enter the manager code chosen by ${{btn.dataset.shopName}}. Use 6–20 letters or numbers:`);
+  if(entered===null)return;
+  const managerCode=entered.toUpperCase().replace(/[^A-Z0-9]/g,"");
+  if(managerCode.length<6 || managerCode.length>20){{alert("Manager code must contain 6–20 letters or numbers.");return}}
+  if(!confirm(`Save ${{managerCode}} as the manager code for ${{btn.dataset.shopName}}? The previous code and manager sessions will stop working.`))return;
   btn.disabled=true;
   const original=btn.textContent;
-  btn.textContent="GENERATING…";
+  btn.textContent="SAVING…";
   try{{
     const response=await fetch("/admin/api/manager-code",{{
       method:"POST",
       headers:{{"Content-Type":"application/json"}},
-      body:JSON.stringify({{shopId:btn.dataset.shopId}})
+      body:JSON.stringify({{shopId:btn.dataset.shopId,managerCode}})
     }});
     const data=await response.json();
-    if(!response.ok)throw new Error(data.code||"Could not generate code");
-    prompt("Copy this manager code now. It is only shown once:",data.managerCode);
+    if(!response.ok)throw new Error(data.code||"Could not save code");
+    alert("Manager code saved. The shop owner can now use their chosen code.");
   }}catch(error){{
-    alert(error.message||"Could not generate manager code.");
+    alert(error.message||"Could not save manager code.");
   }}finally{{
     btn.disabled=false;
     btn.textContent=original;

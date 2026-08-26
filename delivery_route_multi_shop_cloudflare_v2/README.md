@@ -41,8 +41,9 @@ Never commit real secrets to GitHub.
 ## First use
 
 1. Confirm Cloudflare Access protects `/admin/*`.
-2. Open `/admin/` and choose **SET / RESET MANAGER CODE**.
-3. Copy the code shown once and give it to the owner with `/manage/<site_name>/`.
-4. The owner signs in and generates codes for available driver slots.
+2. Ask the shop owner to choose a 6–20 character letter/number manager code.
+3. Open `/admin/`, choose **SET / CHANGE MANAGER CODE**, and enter their chosen code.
+4. Give the owner their `/manage/<site_name>/` address.
+5. The owner signs in and generates codes for available driver slots.
 
 Resetting a manager code invalidates older manager sessions on their next request.
