@@ -189,7 +189,7 @@ async function handleDriverLogin(request,env){
   if(!apiKey)return json({code:"API_KEY_MISSING"},500);
   let distanceMeters;
   try{distanceMeters=await googleDistanceFromLocation(apiKey,latitude,longitude,shop.eircode)}
-  catch(e){return json({code:"LOCATION_CHECK_FAILED"},502)}
+  catch(e){console.error("Shop proximity check failed",shopId,e?.message||e);return json({code:"LOCATION_CHECK_FAILED"},502)}
   if(!Number.isFinite(distanceMeters)||distanceMeters>1000)return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
 
   let slotNumber=null;
@@ -377,20 +377,20 @@ function apiKeyForShop(env,shopId){
 
 async function googleDistanceFromLocation(apiKey,latitude,longitude,destination){
   const body={
-    origins:[{waypoint:{location:{latLng:{latitude,longitude}}}}],
-    destinations:[{waypoint:{address:`${destination}, Ireland`}}],
+    origin:{location:{latLng:{latitude,longitude}}},
+    destination:{address:`${destination}, Ireland`},
     travelMode:"DRIVE"
   };
-  const response=await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",{
+  const response=await fetch("https://routes.googleapis.com/directions/v2:computeRoutes",{
     method:"POST",
-    headers:{"Content-Type":"application/json","X-Goog-Api-Key":apiKey,"X-Goog-FieldMask":"distanceMeters,condition,status"},
+    headers:{"Content-Type":"application/json","X-Goog-Api-Key":apiKey,"X-Goog-FieldMask":"routes.distanceMeters"},
     body:JSON.stringify(body)
   });
   let data=null;try{data=await response.json()}catch(e){}
-  if(!response.ok)throw new Error("GOOGLE_ERROR");
-  const row=Array.isArray(data)?data[0]:null;
-  if(!row||row.condition!=="ROUTE_EXISTS"||!Number.isFinite(Number(row.distanceMeters)))throw new Error("ROUTE_MISSING");
-  return Number(row.distanceMeters);
+  if(!response.ok)throw new Error(data?.error?.message||`Google status ${response.status}`);
+  const distance=Number(data?.routes?.[0]?.distanceMeters);
+  if(!Number.isFinite(distance))throw new Error("ROUTE_MISSING");
+  return distance;
 }
 
 async function googleOneToMany(apiKey,origin,destinations){
