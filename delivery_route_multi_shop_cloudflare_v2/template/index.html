@@ -116,7 +116,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   </div>
 </div>
 <section id="locationCard" class="card location-card hidden">
-  <div class="location-row"><div><div class="location-title" data-i18n="locationSharing">LOCATION SHARING · SHOP SOP</div><div id="locationStatus" class="location-status" data-i18n="locationStarting">Starting location sharing automatically…</div></div><button id="locationToggleBtn" class="location-toggle hidden" type="button" data-i18n="retryLocation">RETRY LOCATION</button></div>
+  <div class="location-row"><div><div class="location-title" data-i18n="locationSharing">LOCATION SHARING</div><div id="locationStatus" class="location-status" data-i18n="locationStarting">Starting location sharing automatically…</div></div><button id="locationToggleBtn" class="location-toggle hidden" type="button" data-i18n="retryLocation">RETRY LOCATION</button></div>
 </section>
 <section id="setupView">
 <h1 data-i18n="title">Route Pilot</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
@@ -286,7 +286,7 @@ const UI_TEXT={
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
     undoLast:"↶ UNDO LAST DELIVERY",editSub:"Check the Eircode on the food order, then save.",
-    locationSharing:"LOCATION SHARING · SHOP SOP",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
+    locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
@@ -306,7 +306,7 @@ const UI_TEXT={
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
     undoLast:"↶ 撤销上一单",editSub:"核对餐单上的 Eircode，修改后保存。",
-    locationSharing:"位置共享 · 店铺SOP",locationStarting:"正在自动开启位置共享…",retryLocation:"重新开启定位",locationActive:"Route Pilot 打开时正在共享位置。",locationDenied:"未允许定位，请在浏览器设置中开启；Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
+    locationSharing:"位置共享",locationStarting:"正在自动开启位置共享…",retryLocation:"重新开启定位",locationActive:"Route Pilot 打开时正在共享位置。",locationDenied:"未允许定位，请在浏览器设置中开启；Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
   }
 };
 function currentLang(){return localStorage.getItem("delivery_route_lang")||"en"}
