@@ -30,6 +30,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .route-list{margin:12px 0 0;padding:0;list-style:none}.route-list li{padding:11px 0;border-top:1px solid #eceef1;font-size:22px;font-weight:850}.route-list li:first-child{border-top:none}
 .history-item{padding:14px 0;border-top:1px solid #eceef1;cursor:pointer}.history-item:first-child{border-top:none}.history-item:active{opacity:.65}.history-date{font-size:14px;color:var(--muted);font-weight:800}.history-route{font-size:18px;font-weight:850;margin-top:3px;line-height:1.45}.history-detail-route{margin:10px 0 0;padding-left:24px}.history-detail-route li{font-size:20px;font-weight:850;padding:7px 0}.history-tap{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 8px 0}
+.support-card{border-color:#b9e5c8;background:#f1fbf4}.support-title{color:#137333;font-size:15px;font-weight:900}.support-number{font-size:24px;font-weight:900;letter-spacing:1px;margin:9px 0 5px;user-select:all}.support-text{color:#496353;font-size:13px;line-height:1.45}
 
 
 .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));z-index:9999;overflow-y:auto}
@@ -102,6 +103,11 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
       <button id="driverLoginBtn" class="btn-ok" type="button">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
       <div class="hint">The code works once. This device will be signed in for up to 12 hours.</div>
+    </div>
+    <div class="card support-card">
+      <div class="support-title" data-i18n="supportTitle">WHATSAPP HUMAN SUPPORT</div>
+      <div class="support-number">+3530894783513</div>
+      <div class="support-text" data-i18n="supportText">For login, access-code or route issues, message this number on WhatsApp for direct assistance.</div>
     </div>
   </div>
 </section>
@@ -242,6 +248,11 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   <button id="returnUndoBtn" class="btn-light"><span data-i18n="undoLast">↶ UNDO LAST DELIVERY</span></button>
 </div>
 </section>
+<div class="card support-card">
+  <div class="support-title" data-i18n="supportTitle">WHATSAPP HUMAN SUPPORT</div>
+  <div class="support-number">+3530894783513</div>
+  <div class="support-text" data-i18n="supportText">For login, access-code or route issues, message this number on WhatsApp for direct assistance.</div>
+</div>
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 <button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
@@ -275,7 +286,7 @@ const UI_TEXT={
     deliveryOrder:"DELIVERY ORDER",fullRoute:"FULL ROUTE",openFullRoute:"OPEN FULL ROUTE IN GOOGLE MAPS",
     allDelivered:"✓ ALL DELIVERED",
     fullRouteHint:"Use Full Route only as an overview. For normal delivery, confirm each order above.",
-    undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",
+    undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"For login, access-code or route issues, message this number on WhatsApp for direct assistance.",
     homeReturn:"NAVIGATE BACK TO SHOP",homeReturnHint:"Use this anytime you need to navigate back to the shop.",returnTitle:"Return to Shop",returnSub:"All deliveries are complete. Navigate back to the shop.",
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
@@ -295,7 +306,7 @@ const UI_TEXT={
     nextAfter:"再下一单",startLabel:"出发点",currentLocation:"当前位置",
     deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",
     allDelivered:"✓ 全部送达",fullRouteHint:"完整路线仅用于查看。正常配送请按上方逐单确认。",
-    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",
+    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",supportTitle:"WHATSAPP 人工客服",supportText:"如遇登录、验证码或路线问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",
     homeReturn:"导航回店",homeReturnHint:"需要回店时可以随时点击这里导航。",returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
