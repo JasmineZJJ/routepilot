@@ -286,7 +286,7 @@ const UI_TEXT={
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
     undoLast:"↶ UNDO LAST DELIVERY",editSub:"Check the Eircode on the food order, then save.",
-    locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
+    locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationActiveNative:"Background location sharing is active during this delivery shift.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
@@ -306,7 +306,7 @@ const UI_TEXT={
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
     undoLast:"↶ 撤销上一单",editSub:"核对餐单上的 Eircode，修改后保存。",
-    locationSharing:"位置共享",locationStarting:"正在自动开启位置共享…",retryLocation:"重新开启定位",locationActive:"Route Pilot 打开时正在共享位置。",locationDenied:"未允许定位，请在浏览器设置中开启；Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
+    locationSharing:"位置共享",locationStarting:"正在自动开启位置共享…",retryLocation:"重新开启定位",locationActive:"Route Pilot 打开时正在共享位置。",locationActiveNative:"本次送餐期间正在后台共享位置。",locationDenied:"未允许定位，请在浏览器设置中开启；Route Pilot 仍可正常使用。",locationUnavailable:"暂时无法获取位置，Route Pilot 仍可正常使用。",cancel:"取消",save:"保存"
   }
 };
 function currentLang(){return localStorage.getItem("delivery_route_lang")||"en"}
@@ -398,13 +398,41 @@ async function postDriverActivity(payload){
     return response.ok?response.json():null;
   }catch(e){return null}
 }
-let locationWatchId=null,lastLocationUpload=0;
+let locationWatchId=null,lastLocationUpload=0,nativeLocationStarted=false;
 function setLocationStatus(key){$("locationStatus").textContent=t(key)}
 function stopLocationSharing(){
+  const nativePlugin=window.Capacitor?.Plugins?.BackgroundGeolocation;
+  if(nativeLocationStarted&&nativePlugin){nativeLocationStarted=false;void nativePlugin.stop().catch(()=>{})}
   if(locationWatchId!==null&&navigator.geolocation)navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId=null;
 }
-function startLocationSharing(){
+async function startLocationSharing(){
+  const nativePlugin=window.Capacitor?.Plugins?.BackgroundGeolocation;
+  if(ACCESS_MODE==="protected"&&nativePlugin){
+    if(nativeLocationStarted){setLocationStatus("locationActiveNative");$("locationToggleBtn")?.classList.add("hidden");return}
+    setLocationStatus("locationStarting");$("locationToggleBtn")?.classList.add("hidden");
+    try{
+      await nativePlugin.start({
+        backgroundTitle:"Route Pilot delivery shift",
+        backgroundMessage:"Location sharing is active during your delivery shift.",
+        requestPermissions:true,
+        stale:false,
+        distanceFilter:10,
+        minIntervalMs:30000
+      },(position,error)=>{
+        if(error){
+          if(error.code==="NOT_AUTHORIZED")setLocationStatus("locationDenied");else setLocationStatus("locationUnavailable");
+          $("locationToggleBtn")?.classList.remove("hidden");$("locationToggleBtn").textContent=t("retryLocation");nativeLocationStarted=false;return;
+        }
+        const latitude=Number(position?.latitude??position?.coords?.latitude),longitude=Number(position?.longitude??position?.coords?.longitude),accuracy=Number(position?.accuracy??position?.coords?.accuracy);
+        if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
+        nativeLocationStarted=true;setLocationStatus("locationActiveNative");$("locationToggleBtn")?.classList.add("hidden");
+        const now=Date.now();if(now-lastLocationUpload<30000)return;lastLocationUpload=now;
+        void sendDriverActivity({location:{latitude,longitude,accuracy:Number.isFinite(accuracy)?accuracy:null}});
+      });
+      nativeLocationStarted=true;setLocationStatus("locationActiveNative");return;
+    }catch(error){nativeLocationStarted=false;setLocationStatus("locationUnavailable");$("locationToggleBtn")?.classList.remove("hidden");}
+  }
   if(ACCESS_MODE!=="protected"||!navigator.geolocation){setLocationStatus("locationUnavailable");$("locationToggleBtn")?.classList.remove("hidden");return}
   setLocationStatus("locationStarting");$("locationToggleBtn")?.classList.add("hidden");
   const onPosition=position=>{
