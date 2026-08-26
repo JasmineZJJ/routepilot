@@ -30,7 +30,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .route-list{margin:12px 0 0;padding:0;list-style:none}.route-list li{padding:11px 0;border-top:1px solid #eceef1;font-size:22px;font-weight:850}.route-list li:first-child{border-top:none}
 .history-item{padding:14px 0;border-top:1px solid #eceef1;cursor:pointer}.history-item:first-child{border-top:none}.history-item:active{opacity:.65}.history-date{font-size:14px;color:var(--muted);font-weight:800}.history-route{font-size:18px;font-weight:850;margin-top:3px;line-height:1.45}.history-detail-route{margin:10px 0 0;padding-left:24px}.history-detail-route li{font-size:20px;font-weight:850;padding:7px 0}.history-tap{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 8px 0}
-.support-float{position:fixed;z-index:100;right:16px;top:50%;transform:translateY(-50%);width:190px;background:#16803a;color:#fff;border:2px solid #fff;border-radius:18px;padding:15px;box-shadow:0 10px 30px rgba(0,0,0,.24)}.support-float-title{font-size:15px;font-weight:900;letter-spacing:.06em}.support-float-app{font-size:12px;margin-top:6px;opacity:.85}.support-float-number{font-size:17px;font-weight:900;margin-top:4px;user-select:all;white-space:nowrap}@media(max-width:900px){.support-float{top:auto;right:10px;bottom:18px;transform:none;width:170px;padding:12px;border-radius:15px}.support-float-title{font-size:13px}.support-float-number{font-size:15px}}
+.support-widget{position:fixed;z-index:100;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center}.support-tab{width:44px;height:142px;min-height:0;padding:10px 8px;border:0;border-radius:14px 0 0 14px;background:#16803a;color:#fff;font-size:13px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl;transform:rotate(180deg);box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.support-panel{position:absolute;right:52px;top:50%;width:238px;transform:translate(12px,-50%);opacity:0;pointer-events:none;background:#fff;color:#111;border:1px solid #b9e5c8;border-radius:17px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.25);transition:opacity .18s ease,transform .18s ease}.support-widget.open .support-panel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}.support-panel-title{font-size:15px;font-weight:900;color:#137333}.support-panel-app{font-size:12px;color:#667085;margin:5px 0 10px}.support-phone{display:block;color:#111;text-decoration:none;font-size:18px;font-weight:900;white-space:nowrap;margin-bottom:10px}.support-copy{width:100%;min-height:38px;border:0;border-radius:10px;background:#e8f7ed;color:#176b37;font-size:12px;font-weight:900;cursor:pointer}.support-close{position:absolute;right:9px;top:8px;width:28px!important;min-height:28px!important;padding:0!important;border:0;background:transparent;color:#667085;font-size:20px;cursor:pointer}@media(max-width:600px){.support-widget{top:54%}.support-panel{right:50px;width:min(238px,calc(100vw - 66px))}.support-tab{width:42px;height:132px;font-size:12px}}
 
 
 .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));z-index:9999;overflow-y:auto}
@@ -246,7 +246,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 <button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
-<aside class="support-float" aria-label="Live Support"><div class="support-float-title">LIVE SUPPORT</div><div class="support-float-app">WhatsApp</div><div class="support-float-number">+3530894783513</div></aside>
+<aside class="support-widget" aria-label="Live Support"><div class="support-panel"><button class="support-close" type="button" aria-label="Close">×</button><div class="support-panel-title">LIVE SUPPORT</div><div class="support-panel-app">WhatsApp</div><a class="support-phone" href="https://wa.me/353894783513" target="_blank" rel="noopener">+353 (089) 478 3513</a><button class="support-copy" type="button">COPY NUMBER</button></div><button class="support-tab" type="button" aria-expanded="false">LIVE SUPPORT</button></aside>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
   <div class="edit-box">
@@ -920,7 +920,19 @@ $("driverLogoutBtn").onclick=async()=>{try{await fetch("/api/driver/logout",{met
 checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
 </script>
-
-
+<script>
+(()=>{
+  const widget=document.querySelector(".support-widget");if(!widget)return;
+  const tab=widget.querySelector(".support-tab"),close=widget.querySelector(".support-close"),copy=widget.querySelector(".support-copy");
+  const setOpen=open=>{widget.classList.toggle("open",open);tab.setAttribute("aria-expanded",String(open))};
+  tab.addEventListener("click",()=>setOpen(!widget.classList.contains("open")));
+  close.addEventListener("click",()=>setOpen(false));
+  copy.addEventListener("click",async()=>{
+    const number="+353 (089) 478 3513";
+    try{await navigator.clipboard.writeText(number)}catch(e){const area=document.createElement("textarea");area.value=number;document.body.appendChild(area);area.select();document.execCommand("copy");area.remove()}
+    const original=copy.textContent;copy.textContent="COPIED";setTimeout(()=>copy.textContent=original,1500);
+  });
+})();
+</script>
 </body>
 </html>
