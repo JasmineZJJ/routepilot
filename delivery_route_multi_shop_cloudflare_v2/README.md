@@ -7,9 +7,9 @@ One Cloudflare Worker generates isolated delivery sites, a private platform Admi
 - `/admin/` — platform Admin, protected by Cloudflare Access.
 - `/app/` — driver-only mobile app entry; it does not expose Manager or Admin links.
 - `/manage/<site_name>/` — shop owner portal using a shop-specific manager code.
-- `/<site_name>/` — driver page using one-time four-digit codes.
+- `/<site_name>/` — driver page; the driver enters only their name.
 - Each protected shop has its own configurable driver-slot limit.
-- Driver codes work once and expire after 30 minutes if unused.
+- Drivers enter the shop Eircode; new sessions are allowed only within 1 km of the active shop and expire automatically after 12 hours.
 - Driver sessions last 12 hours unless revoked earlier.
 - Sessions are bound to one immutable `shop_id` and cannot cross shops.
 - Inactive subscriptions cannot plan routes, even with old pages or cookies.
@@ -18,11 +18,12 @@ One Cloudflare Worker generates isolated delivery sites, a private platform Admi
 
 ```csv
 shop_id,shop_name,eircode,site_name,status,access_mode,max_driver_slots
-S0001,Kildare Store,R51 K573,kildare,active,protected,5
+S0001,Kildare Store,R51 K573,kildare,active,protected,5,K7M4P9Q2
 ```
 
 Use `protected` for production subscriptions. `open` is a legacy/public mode where anyone with the URL can use an active shop.
 Set `max_driver_slots` separately for each shop from `1` to `20`; if omitted, it defaults to `3`.
+Drivers enter the shop Eircode in the app. The Eircode must match an active shop, and starting a new driver session requires the device to be within 1 km of that shop.
 
 ## Build
 
@@ -47,6 +48,6 @@ Never commit real secrets to GitHub.
 3. Open `/admin/`, choose **SET / CHANGE MANAGER CODE**, and enter their chosen code.
 4. The Admin dashboard can reveal the saved Manager Code after it has been saved with this version.
 5. Give the owner their `/manage/<site_name>/` address.
-6. The owner signs in and generates codes for available driver slots.
+6. The owner signs in and shares the shop Eircode or driver URL.
 
 Resetting a manager code invalidates older manager sessions on their next request.

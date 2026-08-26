@@ -65,7 +65,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   cursor:pointer;
 }
 .driver-login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:var(--bg)}
-.driver-login-box{width:min(100%,480px)}.driver-login-box h1{margin-bottom:8px}#driverNameInput::placeholder{text-align:center}.driver-code-input{text-align:center;letter-spacing:8px;font-size:34px}.driver-logout{width:auto;min-height:0;margin:12px auto 0;padding:7px 10px;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
+.driver-login-box{width:min(100%,480px)}.driver-login-box h1{margin-bottom:8px}#driverNameInput{text-align:center}.driver-code-input{text-align:center;letter-spacing:8px;font-size:34px}.driver-logout{width:auto;min-height:0;margin:12px auto 0;padding:7px 10px;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
 
 @media (max-width:480px){
   .app{padding-left:12px;padding-right:12px}
@@ -99,17 +99,14 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
       </div>
     </div>
     <h1 data-i18n="driverAccess">Driver Access</h1>
-    <div class="sub" data-i18n="driverAccessSub">Enter your name and the temporary four-digit code provided by the shop manager.</div>
+    <div class="sub" data-i18n="driverAccessSub">Enter your name to start this delivery shift.</div>
     <div class="card">
       <label class="label" for="driverNameInput" data-i18n="driverName">DRIVER NAME</label>
       <input id="driverNameInput" class="input" type="text" maxlength="40" autocomplete="name" placeholder="Your name" data-i18n-placeholder="yourName">
       <div class="spacer8"></div>
-      <label class="label" for="driverCodeInput" data-i18n="driverCode">DRIVER CODE</label>
-      <input id="driverCodeInput" class="input driver-code-input" type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000">
-      <div class="spacer8"></div>
       <button id="driverLoginBtn" class="btn-ok" type="button" data-i18n="startDriverSession">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
-      <div class="hint" data-i18n="driverCodeHint">The code works once. This device will be signed in for up to 12 hours.</div>
+      <div class="hint" data-i18n="driverCodeHint">This device will be signed in for up to 12 hours. The driver slot is released automatically when the session expires.</div>
     </div>
   </div>
 </section>
@@ -274,7 +271,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <script>
 const UI_TEXT={
   en:{
-    driverAccess:"Driver Access",driverAccessSub:"Enter your name and the temporary four-digit code provided by the shop manager.",driverName:"DRIVER NAME",yourName:"Your name",driverCode:"DRIVER CODE",startDriverSession:"START DRIVER SESSION",driverCodeHint:"The code works once. This device will be signed in for up to 12 hours.",enterDriverName:"Enter the driver's name.",enterFourDigit:"Enter the full four-digit code.",tooManyAttempts:"Too many attempts. Wait 10 minutes and try again.",shopInactive:"This shop's subscription is inactive.",invalidDriverCode:"This code is invalid, expired, or has already been used.",sessionExpired:"Your driver session has expired. Enter a new code.",driverAccessUnavailable:"Driver access is not configured yet. Contact the Route Pilot administrator.",connectionCheck:"Could not check driver access. Check the connection and try again.",
+    driverAccess:"Driver Access",driverAccessSub:"Enter your name to start this delivery shift.",driverName:"DRIVER NAME",yourName:"Your name",startDriverSession:"START DRIVER SESSION",driverCodeHint:"Your location is checked once to confirm you are within 1 km of the shop. After login, this device stays signed in for up to 12 hours.",enterDriverName:"Enter the driver's name.",tooManyAttempts:"Too many attempts. Wait 10 minutes and try again.",noDriverSlots:"All driver slots are currently in use. Ask the shop manager to free a slot.",shopInactive:"This shop's subscription is inactive.",sessionExpired:"Your 12-hour driver session has expired. Enter your name to start a new shift.",driverAccessUnavailable:"Driver access is not configured yet. Contact the Route Pilot administrator.",connectionCheck:"Could not check driver access. Check the connection and try again.",shopLocationRequired:"Allow location to confirm you are near the shop, then try again.",outsideShopArea:"You must be within 1 km of the shop to start a driver session.",locationNotAccurate:"Your location is not accurate enough yet. Move near a window and try again.",
     title:"Route Pilot",howToUse:"HOW TO USE",setupSub:"Enter a batch of Eircodes, then plan the fastest delivery run.",startFrom:"START FROM",fixedShop:"Fixed shop location.",
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
     orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
@@ -296,7 +293,7 @@ const UI_TEXT={
     locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationActiveNative:"Background location sharing is active during this delivery shift.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
-    driverAccess:"司机登录",driverAccessSub:"输入司机姓名和店铺管理员提供的临时四位验证码。",driverName:"司机姓名",yourName:"输入姓名",driverCode:"司机验证码",startDriverSession:"开始司机会话",driverCodeHint:"验证码仅能使用一次，本设备最长保持登录 12 小时。",enterDriverName:"请输入司机姓名。",enterFourDigit:"请输入完整的四位验证码。",tooManyAttempts:"尝试次数过多，请等待 10 分钟后重试。",shopInactive:"这家店的订阅目前未启用。",invalidDriverCode:"验证码无效、已过期或已经使用。",sessionExpired:"司机会话已过期，请输入新验证码。",driverAccessUnavailable:"司机登录尚未配置，请联系 Route Pilot 管理员。",connectionCheck:"无法检查司机登录状态，请检查网络后重试。",
+    driverAccess:"司机登录",driverAccessSub:"输入姓名即可开始本次送餐。",driverName:"司机姓名",yourName:"输入姓名",startDriverSession:"开始本次送餐",driverCodeHint:"登录时会检查一次是否在店铺 1km 内，登录成功后本设备最长保持登录 12 小时。",enterDriverName:"请输入司机姓名。",tooManyAttempts:"尝试次数过多，请等待 10 分钟后重试。",noDriverSlots:"当前司机名额已满，请让店铺管理员释放一个名额。",shopInactive:"这家店的订阅目前未启用。",sessionExpired:"本次 12 小时司机会话已过期，请重新输入姓名。",driverAccessUnavailable:"司机登录尚未配置，请联系 Route Pilot 管理员。",connectionCheck:"无法检查司机登录状态，请检查网络后重试。",shopLocationRequired:"请允许定位以确认你在店铺附近，然后重试。",outsideShopArea:"需要在店铺 1km 范围内才能开始司机会话。",locationNotAccurate:"当前定位不够准确，请靠近窗边后重试。",
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
     orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
@@ -309,7 +306,7 @@ const UI_TEXT={
     nextAfter:"再下一单",startLabel:"出发点",currentLocation:"当前位置",
     deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",
     allDelivered:"✓ 全部送达",fullRouteHint:"完整路线仅用于查看。正常配送请按上方逐单确认。",
-    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",supportTitle:"WHATSAPP 人工客服",supportText:"如遇登录、验证码或路线问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",
+    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",supportTitle:"WHATSAPP 人工客服",supportText:"如遇登录、店铺访问或路线问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",
     homeReturn:"导航回店",homeReturnHint:"需要回店时可以随时点击这里导航。",returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
@@ -987,22 +984,24 @@ async function checkDriverSession(){
     showDriverLogin();
   }catch(e){showDriverLogin(t("connectionCheck"))}
 }
-$("driverCodeInput").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4));
-$("driverNameInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverCodeInput").focus()});
-$("driverCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverLoginBtn").click()});
+$("driverNameInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverLoginBtn").click()});
 $("driverLoginBtn").onclick=async()=>{
   const driverName=$("driverNameInput").value.trim();
-  const code=$("driverCodeInput").value;
   if(!driverName)return msg("driverLoginMessage",t("enterDriverName"),"error");
-  if(code.length!==4)return msg("driverLoginMessage",t("enterFourDigit"),"error");
   $("driverLoginBtn").disabled=true;
   try{
-    const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,code,driverName})});
+    if(!navigator.geolocation)throw new Error("SHOP_LOCATION_REQUIRED");
+    const location=await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(
+      position=>resolve({latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy}),
+      ()=>reject(new Error("SHOP_LOCATION_REQUIRED")),
+      {enableHighAccuracy:true,timeout:15000,maximumAge:0}
+    ));
+    const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,driverName,location})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.code||"LOGIN_FAILED");
-    $("driverNameInput").value="";$("driverCodeInput").value="";startApp();
+    $("driverNameInput").value="";startApp();
   }catch(e){
-    const message=e.message==="TOO_MANY_ATTEMPTS"?t("tooManyAttempts"):e.message==="SHOP_INACTIVE"?t("shopInactive"):t("invalidDriverCode");
+    const message=e.message==="TOO_MANY_ATTEMPTS"?t("tooManyAttempts"):e.message==="NO_DRIVER_SLOTS"?t("noDriverSlots"):e.message==="SHOP_INACTIVE"?t("shopInactive"):e.message==="OUTSIDE_SHOP_AREA"?t("outsideShopArea"):e.message==="LOCATION_NOT_ACCURATE"?t("locationNotAccurate"):e.message==="SHOP_LOCATION_REQUIRED"?t("shopLocationRequired"):t("connectionCheck");
     msg("driverLoginMessage",message,"error");
   }finally{$("driverLoginBtn").disabled=false}
 };

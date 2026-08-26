@@ -35,6 +35,7 @@ def main():
     active_count=0
     seen_shop_ids=set()
     seen_site_names=set()
+    seen_eircodes=set()
 
     for row in rows:
         sid=row.get("shop_id","").strip()
@@ -70,10 +71,16 @@ def main():
         if max_driver_slots<1 or max_driver_slots>20:
             raise SystemExit(f"Invalid max_driver_slots for {sid}: {max_driver_slots}. Use 1 to 20.")
 
+        shop_eircode=clean_eircode(row.get("eircode",""))
+        if not shop_eircode:
+            raise SystemExit(f"Missing Eircode for {sid}")
+        if shop_eircode in seen_eircodes:
+            raise SystemExit(f"Duplicate Eircode in shops.csv: {shop_eircode}")
+        seen_eircodes.add(shop_eircode)
         shop={
             "SHOP_ID":sid,
             "SHOP_NAME":row.get("shop_name","").strip(),
-            "SHOP_EIRCODE":clean_eircode(row.get("eircode","")),
+            "SHOP_EIRCODE":shop_eircode,
             "SITE_NAME":site_name,
             "STATUS":status,
             "ACCESS_MODE":access_mode,
