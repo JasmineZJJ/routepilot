@@ -65,7 +65,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   cursor:pointer;
 }
 .driver-login-view{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom));background:var(--bg)}
-.driver-login-box{width:min(100%,480px)}.driver-login-box h1{margin-bottom:8px}.driver-code-input{text-align:center;letter-spacing:8px;font-size:34px}.driver-logout{width:auto;min-height:0;margin:12px auto 0;padding:7px 10px;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
+.driver-login-box{width:min(100%,480px)}.driver-login-box h1{margin-bottom:8px}#driverNameInput::placeholder{text-align:center}.driver-code-input{text-align:center;letter-spacing:8px;font-size:34px}.driver-logout{width:auto;min-height:0;margin:12px auto 0;padding:7px 10px;background:transparent;color:var(--muted);font-size:12px;text-decoration:underline}
 
 @media (max-width:480px){
   .app{padding-left:12px;padding-right:12px}
@@ -91,19 +91,25 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <body>
 <section id="driverLoginView" class="driver-login-view hidden">
   <div class="driver-login-box">
-    <div class="shop-brand">FUJIYAMA Newbridge</div>
-    <h1>Driver Access</h1>
-    <div class="sub">Enter your name and the temporary four-digit code provided by the shop manager.</div>
+    <div class="topbar">
+      <div class="shop-brand">FUJIYAMA Newbridge</div>
+      <div class="lang-switch" aria-label="Language">
+        <button id="loginLangEnBtn" class="lang-btn active" type="button">EN</button>
+        <button id="loginLangZhBtn" class="lang-btn" type="button">中文</button>
+      </div>
+    </div>
+    <h1 data-i18n="driverAccess">Driver Access</h1>
+    <div class="sub" data-i18n="driverAccessSub">Enter your name and the temporary four-digit code provided by the shop manager.</div>
     <div class="card">
-      <label class="label" for="driverNameInput">DRIVER NAME</label>
-      <input id="driverNameInput" class="input" type="text" maxlength="40" autocomplete="name" placeholder="Your name">
+      <label class="label" for="driverNameInput" data-i18n="driverName">DRIVER NAME</label>
+      <input id="driverNameInput" class="input" type="text" maxlength="40" autocomplete="name" placeholder="Your name" data-i18n-placeholder="yourName">
       <div class="spacer8"></div>
-      <label class="label" for="driverCodeInput">DRIVER CODE</label>
+      <label class="label" for="driverCodeInput" data-i18n="driverCode">DRIVER CODE</label>
       <input id="driverCodeInput" class="input driver-code-input" type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000">
       <div class="spacer8"></div>
-      <button id="driverLoginBtn" class="btn-ok" type="button">START DRIVER SESSION</button>
+      <button id="driverLoginBtn" class="btn-ok" type="button" data-i18n="startDriverSession">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
-      <div class="hint">The code works once. This device will be signed in for up to 12 hours.</div>
+      <div class="hint" data-i18n="driverCodeHint">The code works once. This device will be signed in for up to 12 hours.</div>
     </div>
   </div>
 </section>
@@ -268,6 +274,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <script>
 const UI_TEXT={
   en:{
+    driverAccess:"Driver Access",driverAccessSub:"Enter your name and the temporary four-digit code provided by the shop manager.",driverName:"DRIVER NAME",yourName:"Your name",driverCode:"DRIVER CODE",startDriverSession:"START DRIVER SESSION",driverCodeHint:"The code works once. This device will be signed in for up to 12 hours.",enterDriverName:"Enter the driver's name.",enterFourDigit:"Enter the full four-digit code.",tooManyAttempts:"Too many attempts. Wait 10 minutes and try again.",shopInactive:"This shop's subscription is inactive.",invalidDriverCode:"This code is invalid, expired, or has already been used.",sessionExpired:"Your driver session has expired. Enter a new code.",driverAccessUnavailable:"Driver access is not configured yet. Contact the Route Pilot administrator.",connectionCheck:"Could not check driver access. Check the connection and try again.",
     title:"Route Pilot",howToUse:"HOW TO USE",setupSub:"Enter a batch of Eircodes, then plan the fastest delivery run.",startFrom:"START FROM",fixedShop:"Fixed shop location.",
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
     orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
@@ -289,6 +296,7 @@ const UI_TEXT={
     locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationActiveNative:"Background location sharing is active during this delivery shift.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
+    driverAccess:"司机登录",driverAccessSub:"输入司机姓名和店铺管理员提供的临时四位验证码。",driverName:"司机姓名",yourName:"输入姓名",driverCode:"司机验证码",startDriverSession:"开始司机会话",driverCodeHint:"验证码仅能使用一次，本设备最长保持登录 12 小时。",enterDriverName:"请输入司机姓名。",enterFourDigit:"请输入完整的四位验证码。",tooManyAttempts:"尝试次数过多，请等待 10 分钟后重试。",shopInactive:"这家店的订阅目前未启用。",invalidDriverCode:"验证码无效、已过期或已经使用。",sessionExpired:"司机会话已过期，请输入新验证码。",driverAccessUnavailable:"司机登录尚未配置，请联系 Route Pilot 管理员。",connectionCheck:"无法检查司机登录状态，请检查网络后重试。",
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
     orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
@@ -319,13 +327,21 @@ function applyLanguage(lang){
     const key=el.dataset.i18n;
     if(UI_TEXT[lang][key])el.textContent=UI_TEXT[lang][key];
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el=>{
+    const key=el.dataset.i18nPlaceholder;
+    if(UI_TEXT[lang][key])el.placeholder=UI_TEXT[lang][key];
+  });
   document.getElementById("langEnBtn")?.classList.toggle("active",lang==="en");
   document.getElementById("langZhBtn")?.classList.toggle("active",lang==="zh");
+  document.getElementById("loginLangEnBtn")?.classList.toggle("active",lang==="en");
+  document.getElementById("loginLangZhBtn")?.classList.toggle("active",lang==="zh");
 }
 document.addEventListener("DOMContentLoaded",()=>{
   applyLanguage(currentLang());
   document.getElementById("langEnBtn")?.addEventListener("click",()=>{applyLanguage("en"); if(typeof renderOrders==="function")renderOrders(); if(typeof renderDelivery==="function" && !document.getElementById("deliveryView")?.classList.contains("hidden"))renderDelivery();});
   document.getElementById("langZhBtn")?.addEventListener("click",()=>{applyLanguage("zh"); if(typeof renderOrders==="function")renderOrders(); if(typeof renderDelivery==="function" && !document.getElementById("deliveryView")?.classList.contains("hidden"))renderDelivery();});
+  document.getElementById("loginLangEnBtn")?.addEventListener("click",()=>applyLanguage("en"));
+  document.getElementById("loginLangZhBtn")?.addEventListener("click",()=>applyLanguage("zh"));
 });
 </script>
 <script>
@@ -394,7 +410,7 @@ async function postDriverActivity(payload){
   if(ACCESS_MODE!=="protected")return null;
   try{
     const response=await fetch("/api/driver/activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,...payload})});
-    if(response.status===401){stopLocationSharing();showDriverLogin("Your driver session has expired. Enter a new code.");return null}
+    if(response.status===401){stopLocationSharing();showDriverLogin(t("sessionExpired"));return null}
     return response.ok?response.json():null;
   }catch(e){return null}
 }
@@ -966,10 +982,10 @@ async function checkDriverSession(){
     const response=await fetch(`/api/driver/session?shopId=${encodeURIComponent(SHOP_SCOPE)}`,{cache:"no-store"});
     const data=await response.json();
     if(response.ok && data.authenticated)return startApp();
-    if(data.code==="SHOP_INACTIVE")return showDriverLogin("This shop's Route Pilot subscription is inactive.");
-    if(!response.ok && data.code && data.code!=="DRIVER_AUTH_REQUIRED")return showDriverLogin("Driver access is not configured yet. Contact the Route Pilot administrator.");
+    if(data.code==="SHOP_INACTIVE")return showDriverLogin(t("shopInactive"));
+    if(!response.ok && data.code && data.code!=="DRIVER_AUTH_REQUIRED")return showDriverLogin(t("driverAccessUnavailable"));
     showDriverLogin();
-  }catch(e){showDriverLogin("Could not check driver access. Check the connection and try again.")}
+  }catch(e){showDriverLogin(t("connectionCheck"))}
 }
 $("driverCodeInput").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4));
 $("driverNameInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverCodeInput").focus()});
@@ -977,8 +993,8 @@ $("driverCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driver
 $("driverLoginBtn").onclick=async()=>{
   const driverName=$("driverNameInput").value.trim();
   const code=$("driverCodeInput").value;
-  if(!driverName)return msg("driverLoginMessage","Enter the driver's name.","error");
-  if(code.length!==4)return msg("driverLoginMessage","Enter the full four-digit code.","error");
+  if(!driverName)return msg("driverLoginMessage",t("enterDriverName"),"error");
+  if(code.length!==4)return msg("driverLoginMessage",t("enterFourDigit"),"error");
   $("driverLoginBtn").disabled=true;
   try{
     const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,code,driverName})});
@@ -986,7 +1002,7 @@ $("driverLoginBtn").onclick=async()=>{
     if(!response.ok)throw new Error(data.code||"LOGIN_FAILED");
     $("driverNameInput").value="";$("driverCodeInput").value="";startApp();
   }catch(e){
-    const message=e.message==="TOO_MANY_ATTEMPTS"?"Too many attempts. Wait 10 minutes and try again.":e.message==="SHOP_INACTIVE"?"This shop's subscription is inactive.":"This code is invalid, expired, or has already been used.";
+    const message=e.message==="TOO_MANY_ATTEMPTS"?t("tooManyAttempts"):e.message==="SHOP_INACTIVE"?t("shopInactive"):t("invalidDriverCode");
     msg("driverLoginMessage",message,"error");
   }finally{$("driverLoginBtn").disabled=false}
 };

@@ -4,40 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111111">
-<title>Route Pilot</title>
+<title>Route Pilot Driver</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;background:#f4f6f8}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}button,input{font:inherit}.wrap{width:min(620px,100%);margin:0 auto;padding:32px 18px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:42px}.brand{font-size:13px;font-weight:900;letter-spacing:.19em}.lang{border:1px solid #d7dbe0;background:#fff;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;color:#111}.eyebrow{font-size:12px;font-weight:900;letter-spacing:.17em;color:#687386;margin-bottom:10px}h1{font-size:42px;line-height:1.02;letter-spacing:-.045em;margin:0 0 12px}.subtitle{font-size:16px;line-height:1.55;color:#657086;margin:0 0 30px}.roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}.role{min-height:145px;text-align:left;border:1.5px solid #d9dde3;border-radius:20px;background:#fff;padding:20px;cursor:pointer;color:#111}.role.selected{border-color:#111;box-shadow:0 0 0 1px #111}.role-icon{font-size:25px;margin-bottom:22px}.role-title{font-size:17px;font-weight:950}.role-text{font-size:12px;line-height:1.45;color:#6a7487;margin-top:6px}.card{background:#fff;border:1px solid #dfe3e8;border-radius:22px;padding:20px;box-shadow:0 10px 30px rgba(16,24,40,.06)}label{display:block;font-size:12px;font-weight:900;letter-spacing:.08em;margin-bottom:9px}input{width:100%;height:56px;border:1.5px solid #d7dce3;border-radius:14px;padding:0 16px;font-size:18px;font-weight:800;text-transform:uppercase;outline:none;background:#fff}input:focus{border-color:#111}.continue{width:100%;min-height:56px;border:0;border-radius:14px;background:#168943;color:#fff;font-size:15px;font-weight:950;margin-top:12px;cursor:pointer}.continue:disabled{opacity:.55}.message{min-height:20px;margin-top:11px;font-size:13px;color:#b42318}.hint{font-size:12px;line-height:1.5;color:#7a8495;margin:14px 2px 0}.support{position:fixed;right:0;top:53%;transform:translateY(-50%);z-index:5}.support-tab{border:0;border-radius:14px 0 0 14px;background:#111;color:#fff;padding:14px 8px;font-size:10px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl}.support-panel{display:none;position:absolute;right:48px;top:50%;transform:translateY(-50%);width:230px;background:#111;color:#fff;border-radius:16px;padding:17px;box-shadow:0 16px 40px rgba(0,0,0,.24)}.support.open .support-panel{display:block}.support-title{font-size:12px;font-weight:900;letter-spacing:.08em}.phone{display:block;color:#fff;font-size:18px;font-weight:900;margin-top:10px;text-decoration:none}@media(max-width:430px){.wrap{padding:25px 14px 40px}.top{margin-bottom:34px}h1{font-size:36px}.roles{grid-template-columns:1fr}.role{min-height:112px}.role-icon{margin-bottom:12px}}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;background:#f4f6f8}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}button,input{font:inherit}.wrap{width:min(620px,100%);margin:0 auto;padding:32px 18px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:42px}.brand{font-size:13px;font-weight:900;letter-spacing:.19em}.lang{border:1px solid #d7dbe0;background:#fff;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;color:#111}.eyebrow{font-size:12px;font-weight:900;letter-spacing:.17em;color:#687386;margin-bottom:10px}h1{font-size:42px;line-height:1.02;letter-spacing:-.045em;margin:0 0 12px}.subtitle{font-size:16px;line-height:1.55;color:#657086;margin:0 0 30px}.driver-mark{display:flex;align-items:center;gap:12px;background:#111;color:#fff;border-radius:20px;padding:18px 20px;margin-bottom:18px}.driver-icon{font-size:25px}.driver-title{font-size:16px;font-weight:950}.driver-text{font-size:12px;color:#cdd3db;margin-top:4px}.card{background:#fff;border:1px solid #dfe3e8;border-radius:22px;padding:20px;box-shadow:0 10px 30px rgba(16,24,40,.06)}label{display:block;font-size:12px;font-weight:900;letter-spacing:.08em;margin-bottom:9px}input{width:100%;height:56px;border:1.5px solid #d7dce3;border-radius:14px;padding:0 16px;font-size:18px;font-weight:800;text-transform:uppercase;outline:none;background:#fff}input:focus{border-color:#111}.continue{width:100%;min-height:56px;border:0;border-radius:14px;background:#168943;color:#fff;font-size:15px;font-weight:950;margin-top:12px;cursor:pointer}.continue:disabled{opacity:.55}.message{min-height:20px;margin-top:11px;font-size:13px;color:#b42318}.hint{font-size:12px;line-height:1.5;color:#7a8495;margin:14px 2px 0}.support{position:fixed;right:0;top:53%;transform:translateY(-50%);z-index:5}.support-tab{border:0;border-radius:14px 0 0 14px;background:#111;color:#fff;padding:14px 8px;font-size:10px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl}.support-panel{display:none;position:absolute;right:48px;top:50%;transform:translateY(-50%);width:230px;background:#111;color:#fff;border-radius:16px;padding:17px;box-shadow:0 16px 40px rgba(0,0,0,.24)}.support.open .support-panel{display:block}.support-title{font-size:12px;font-weight:900;letter-spacing:.08em}.phone{display:block;color:#fff;font-size:18px;font-weight:900;margin-top:10px;text-decoration:none}@media(max-width:430px){.wrap{padding:25px 14px 40px}.top{margin-bottom:34px}h1{font-size:36px}}
 </style>
 </head>
 <body>
 <main class="wrap">
   <header class="top"><div class="brand">ROUTE PILOT</div><button id="langBtn" class="lang" type="button">中文</button></header>
-  <div class="eyebrow" data-i18n="welcome">WELCOME</div>
-  <h1 data-i18n="title">Choose how you use Route Pilot.</h1>
-  <p class="subtitle" data-i18n="subtitle">Drivers deliver routes. Shop managers control access and monitor delivery progress.</p>
-  <section class="roles" aria-label="Choose account type">
-    <button class="role selected" type="button" data-role="driver"><div class="role-icon">↗</div><div class="role-title" data-i18n="driver">DRIVER</div><div class="role-text" data-i18n="driverText">Plan deliveries, navigate and update your progress.</div></button>
-    <button class="role" type="button" data-role="manager"><div class="role-icon">◎</div><div class="role-title" data-i18n="manager">SHOP MANAGER</div><div class="role-text" data-i18n="managerText">Create driver codes and view live delivery activity.</div></button>
-  </section>
+  <div class="eyebrow" data-i18n="welcome">DRIVER APP</div>
+  <h1 data-i18n="title">Your delivery shift starts here.</h1>
+  <p class="subtitle" data-i18n="subtitle">Enter the shop code provided by your shop to continue to the driver page.</p>
+  <section class="driver-mark"><div class="driver-icon">↗</div><div><div class="driver-title" data-i18n="driver">DRIVER</div><div class="driver-text" data-i18n="driverText">Plan deliveries, navigate and update your progress.</div></div></section>
   <section class="card">
     <label for="shopCode" data-i18n="shopCode">SHOP CODE</label>
     <input id="shopCode" maxlength="30" autocomplete="off" autocapitalize="characters" placeholder="E.G. S0001">
     <button id="continueBtn" class="continue" type="button" data-i18n="continue">CONTINUE</button>
     <div id="message" class="message" role="alert"></div>
-    <p class="hint" data-i18n="hint">Your shop manager can provide the shop code. Driver access codes are entered on the next page.</p>
+    <p class="hint" data-i18n="hint">Your shop can provide the shop code. Your name and four-digit driver code are entered on the next page.</p>
   </section>
 </main>
 <aside id="support" class="support"><button id="supportTab" class="support-tab" type="button">LIVE SUPPORT</button><div class="support-panel"><div class="support-title">WHATSAPP LIVE SUPPORT</div><a class="phone" href="tel:+353894783513">+353 (089) 478 3513</a></div></aside>
 <script>
 const copy={
-  en:{welcome:"WELCOME",title:"Choose how you use Route Pilot.",subtitle:"Drivers deliver routes. Shop managers control access and monitor delivery progress.",driver:"DRIVER",driverText:"Plan deliveries, navigate and update your progress.",manager:"SHOP MANAGER",managerText:"Create driver codes and view live delivery activity.",shopCode:"SHOP CODE",continue:"CONTINUE",hint:"Your shop manager can provide the shop code. Driver access codes are entered on the next page.",unknown:"Shop code was not found.",inactive:"This shop is currently inactive.",connection:"Could not connect. Check your internet connection."},
-  zh:{welcome:"欢迎",title:"请选择 Route Pilot 使用身份",subtitle:"司机用于送餐和更新进度，店铺管理员用于管理权限和查看送餐情况。",driver:"司机",driverText:"规划路线、导航并更新送餐进度。",manager:"店铺管理",managerText:"生成司机验证码并查看实时送餐情况。",shopCode:"店铺代码",continue:"继续",hint:"请向店铺管理员获取店铺代码。司机验证码将在下一页输入。",unknown:"找不到这个店铺代码。",inactive:"这家店目前未启用。",connection:"无法连接，请检查网络。"}
+  en:{welcome:"DRIVER APP",title:"Your delivery shift starts here.",subtitle:"Enter the shop code provided by your shop to continue to the driver page.",driver:"DRIVER",driverText:"Plan deliveries, navigate and update your progress.",shopCode:"SHOP CODE",continue:"CONTINUE",hint:"Your shop can provide the shop code. Your name and four-digit driver code are entered on the next page.",unknown:"Shop code was not found.",inactive:"This shop is currently inactive.",connection:"Could not connect. Check your internet connection."},
+  zh:{welcome:"司机 APP",title:"开始本次送餐",subtitle:"输入店铺提供的店铺代码，继续进入司机页面。",driver:"司机",driverText:"规划路线、导航并更新送餐进度。",shopCode:"店铺代码",continue:"继续",hint:"请向店铺获取店铺代码。司机姓名和四位验证码将在下一页输入。",unknown:"找不到这个店铺代码。",inactive:"这家店目前未启用。",connection:"无法连接，请检查网络。"}
 };
-let lang=localStorage.getItem("rp_app_lang")==="zh"?"zh":"en",role="driver";
+let lang=localStorage.getItem("rp_app_lang")==="zh"?"zh":"en";
 const $=id=>document.getElementById(id),t=key=>copy[lang][key]||key;
 function renderLanguage(){document.documentElement.lang=lang;document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));$("langBtn").textContent=lang==="en"?"中文":"EN"}
 $("langBtn").onclick=()=>{lang=lang==="en"?"zh":"en";localStorage.setItem("rp_app_lang",lang);renderLanguage()};
-document.querySelectorAll(".role").forEach(button=>button.onclick=()=>{role=button.dataset.role;document.querySelectorAll(".role").forEach(item=>item.classList.toggle("selected",item===button));$("message").textContent=""});
 $("shopCode").addEventListener("keydown",event=>{if(event.key==="Enter")$("continueBtn").click()});
 $("continueBtn").onclick=async()=>{
   const code=$("shopCode").value.trim();if(!code){$("shopCode").focus();return}
@@ -47,7 +43,7 @@ $("continueBtn").onclick=async()=>{
     const data=await response.json();
     if(!response.ok){$("message").textContent=t(data.code==="SHOP_INACTIVE"?"inactive":"unknown");return}
     localStorage.setItem("rp_last_shop",data.siteName);
-    location.href=role==="manager"?`/manage/${data.siteName}/`:`/${data.siteName}/`;
+    location.href=`/${data.siteName}/`;
   }catch(error){$("message").textContent=t("connection")}
   finally{$("continueBtn").disabled=false}
 };

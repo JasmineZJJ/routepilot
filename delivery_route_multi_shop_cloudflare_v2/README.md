@@ -5,7 +5,7 @@ One Cloudflare Worker generates isolated delivery sites, a private platform Admi
 ## Access model
 
 - `/admin/` — platform Admin, protected by Cloudflare Access.
-- `/app/` — shared mobile entry for Driver and Shop Manager roles.
+- `/app/` — driver-only mobile app entry; it does not expose Manager or Admin links.
 - `/manage/<site_name>/` — shop owner portal using a shop-specific manager code.
 - `/<site_name>/` — driver page using one-time four-digit codes.
 - Each protected shop has its own configurable driver-slot limit.
