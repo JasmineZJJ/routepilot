@@ -15,7 +15,7 @@
 button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:13px 15px;font-size:16px;font-weight:900;text-align:center;text-decoration:none;display:flex;align-items:center;justify-content:center;cursor:pointer}.primary{background:#111;color:#fff}.green{background:var(--green);color:#fff}.light{background:#eef0f2;color:#111}.danger{background:#fff0ee;color:var(--red);border:1px solid #f2c4be}.message{display:none;margin-top:10px;padding:11px 13px;border-radius:12px;font-weight:700}.message.show{display:block}.message.error{background:#fff0ee;color:var(--red)}.message.ok{background:#e8f7ed;color:#176b37}
 .top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.badge{background:#e8f7ed;color:#176b37;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:900;text-transform:uppercase}.slots{display:grid;gap:10px}.slot{border:1px solid var(--line);border-radius:15px;padding:14px}.slot-top{display:flex;justify-content:space-between;gap:10px;align-items:center}.slot-name{font-weight:900}.slot-status{font-size:12px;font-weight:900;text-transform:uppercase;color:var(--muted)}.slot-meta{font-size:13px;color:var(--muted);margin-top:6px}.slot button{margin-top:10px;min-height:42px;font-size:13px}.codes{display:grid;gap:10px;margin-top:12px}.code{background:#111;color:#fff;border-radius:15px;padding:14px;display:flex;align-items:center;justify-content:space-between;gap:12px}.code strong{font-size:28px;letter-spacing:4px}.code span{font-size:12px;color:#cfd3d8}.hint{font-size:13px;color:var(--muted);line-height:1.45;margin-top:10px}.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}@media(max-width:480px){.wrap{padding-left:12px;padding-right:12px}.card{padding:16px}.row{grid-template-columns:1fr}.code strong{font-size:25px}}
 .page-top{display:flex;align-items:center;justify-content:space-between;gap:12px}.lang-switch{display:flex;gap:5px;background:#e8eaed;border-radius:12px;padding:4px}.lang-btn{width:auto;min-height:34px;padding:6px 10px;border-radius:9px;background:transparent;color:var(--muted);font-size:13px}.lang-btn.active{background:#fff;color:#111;box-shadow:0 1px 4px rgba(0,0,0,.12)}
-.support-card{border-color:#b9e5c8;background:#f1fbf4}.support-title{color:#137333;font-size:15px;font-weight:900}.support-number{font-size:25px;font-weight:900;letter-spacing:1px;margin:9px 0 5px;user-select:all}.support-text{color:#496353;font-size:13px;line-height:1.45}
+.support-float{position:fixed;z-index:50;right:16px;top:50%;transform:translateY(-50%);width:190px;background:#16803a;color:#fff;border:2px solid #fff;border-radius:18px;padding:15px;box-shadow:0 10px 30px rgba(0,0,0,.24)}.support-float-title{font-size:15px;font-weight:900;letter-spacing:.06em}.support-float-app{font-size:12px;margin-top:6px;opacity:.85}.support-float-number{font-size:17px;font-weight:900;margin-top:4px;user-select:all;white-space:nowrap}@media(max-width:900px){.support-float{top:auto;right:10px;bottom:18px;transform:none;width:170px;padding:12px;border-radius:15px}.support-float-title{font-size:13px}.support-float-number{font-size:15px}}
 </style>
 </head>
 <body>
@@ -58,12 +58,8 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
       <a class="button light" href="/{{SITE_NAME}}/" target="_blank" rel="noopener" data-i18n="openDriverPage">OPEN DRIVER PAGE</a>
     </div>
   </section>
-  <section class="card support-card">
-    <div class="support-title" data-i18n="supportTitle">WHATSAPP HUMAN SUPPORT</div>
-    <div class="support-number">+3530894783513</div>
-    <div class="support-text" data-i18n="supportText">For login, access-code, route or account issues, message this number on WhatsApp for direct assistance.</div>
-  </section>
 </main>
+<aside class="support-float" aria-label="Live Support"><div class="support-float-title">LIVE SUPPORT</div><div class="support-float-app">WhatsApp</div><div class="support-float-number">+3530894783513</div></aside>
 <script>
 const SHOP_ID="{{SHOP_ID}}";
 const MAX_DRIVER_SLOTS={{MAX_DRIVER_SLOTS}};
