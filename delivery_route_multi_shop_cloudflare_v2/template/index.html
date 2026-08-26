@@ -30,7 +30,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .route-list{margin:12px 0 0;padding:0;list-style:none}.route-list li{padding:11px 0;border-top:1px solid #eceef1;font-size:22px;font-weight:850}.route-list li:first-child{border-top:none}
 .history-item{padding:14px 0;border-top:1px solid #eceef1;cursor:pointer}.history-item:first-child{border-top:none}.history-item:active{opacity:.65}.history-date{font-size:14px;color:var(--muted);font-weight:800}.history-route{font-size:18px;font-weight:850;margin-top:3px;line-height:1.45}.history-detail-route{margin:10px 0 0;padding-left:24px}.history-detail-route li{font-size:20px;font-weight:850;padding:7px 0}.history-tap{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 8px 0}
-.support-card{border-color:#b9e5c8;background:#f1fbf4}.support-title{color:#137333;font-size:15px;font-weight:900}.support-number{font-size:24px;font-weight:900;letter-spacing:1px;margin:9px 0 5px;user-select:all}.support-text{color:#496353;font-size:13px;line-height:1.45}
+.support-float{position:fixed;z-index:100;right:16px;top:50%;transform:translateY(-50%);width:190px;background:#16803a;color:#fff;border:2px solid #fff;border-radius:18px;padding:15px;box-shadow:0 10px 30px rgba(0,0,0,.24)}.support-float-title{font-size:15px;font-weight:900;letter-spacing:.06em}.support-float-app{font-size:12px;margin-top:6px;opacity:.85}.support-float-number{font-size:17px;font-weight:900;margin-top:4px;user-select:all;white-space:nowrap}@media(max-width:900px){.support-float{top:auto;right:10px;bottom:18px;transform:none;width:170px;padding:12px;border-radius:15px}.support-float-title{font-size:13px}.support-float-number{font-size:15px}}
 
 
 .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));z-index:9999;overflow-y:auto}
@@ -103,11 +103,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
       <button id="driverLoginBtn" class="btn-ok" type="button">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
       <div class="hint">The code works once. This device will be signed in for up to 12 hours.</div>
-    </div>
-    <div class="card support-card">
-      <div class="support-title" data-i18n="supportTitle">WHATSAPP HUMAN SUPPORT</div>
-      <div class="support-number">+3530894783513</div>
-      <div class="support-text" data-i18n="supportText">For login, access-code or route issues, message this number on WhatsApp for direct assistance.</div>
     </div>
   </div>
 </section>
@@ -248,14 +243,10 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   <button id="returnUndoBtn" class="btn-light"><span data-i18n="undoLast">↶ UNDO LAST DELIVERY</span></button>
 </div>
 </section>
-<div class="card support-card">
-  <div class="support-title" data-i18n="supportTitle">WHATSAPP HUMAN SUPPORT</div>
-  <div class="support-number">+3530894783513</div>
-  <div class="support-text" data-i18n="supportText">For login, access-code or route issues, message this number on WhatsApp for direct assistance.</div>
-</div>
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 <button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
+<aside class="support-float" aria-label="Live Support"><div class="support-float-title">LIVE SUPPORT</div><div class="support-float-app">WhatsApp</div><div class="support-float-number">+3530894783513</div></aside>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
   <div class="edit-box">
