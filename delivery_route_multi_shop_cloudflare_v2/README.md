@@ -6,7 +6,7 @@ One Cloudflare Worker generates isolated delivery sites, a private platform Admi
 
 - `/admin/` — platform Admin, protected by Cloudflare Access.
 - `/manage/<site_name>/` — shop owner portal using a shop-specific manager code.
-- `/<site_name>/` — driver page using one-time six-digit codes.
+- `/<site_name>/` — driver page using one-time four-digit codes.
 - Each protected shop has three driver slots.
 - Driver codes work once and expire after 30 minutes if unused.
 - Driver sessions last 12 hours unless revoked earlier.

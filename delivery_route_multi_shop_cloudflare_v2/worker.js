@@ -54,7 +54,7 @@ function randomToken(size=32){
 function randomDriverCode(){
   const bytes=new Uint32Array(1);
   crypto.getRandomValues(bytes);
-  return String(bytes[0]%1000000).padStart(6,"0");
+  return String(bytes[0]%10000).padStart(4,"0");
 }
 
 async function hmacHex(secret,value){
@@ -155,11 +155,13 @@ async function handleDriverLogin(request,env){
   try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
   const shopId=String(payload?.shopId||"").trim();
   const code=String(payload?.code||"").replace(/\D/g,"");
+  const driverName=String(payload?.driverName||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").slice(0,40);
   const shop=SHOPS[shopId];
   if(!shop)return json({code:"UNKNOWN_SHOP"},404);
   if(shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
   if(!shopAccessRequired(shop))return json({ok:true,accessMode:"open"},200);
-  if(code.length!==6)return json({code:"INVALID_DRIVER_CODE"},401);
+  if(!driverName)return json({code:"INVALID_DRIVER_NAME"},400);
+  if(code.length!==4)return json({code:"INVALID_DRIVER_CODE"},401);
 
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   const attemptKey=`login_attempt:${shopId}:${ip}`;
@@ -178,9 +180,9 @@ async function handleDriverLogin(request,env){
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
   const now=Date.now();
   const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
-  const session={shopId,slot:slotNumber,createdAt:now,expiresAt};
+  const session={shopId,slot:slotNumber,driverName,createdAt:now,expiresAt};
   await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
-  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
   await env.AUTH_KV.delete(`driver_code:${shopId}:${codeHash}`);
   await env.AUTH_KV.delete(attemptKey);
   return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
@@ -224,7 +226,7 @@ async function managerStatus(env,shopId){
   for(let slot=1;slot<=MAX_DRIVER_SLOTS;slot++){
     const item=await getSlot(env,shopId,slot);
     const code=item?.status==="code" ? await decryptCode(env.AUTH_SIGNING_SECRET,item.encryptedCode) : null;
-    slots.push(item?{slot,status:item.status,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",createdAt:null,expiresAt:null,code:null});
+    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt,code}: {slot,status:"available",driverName:null,createdAt:null,expiresAt:null,code:null});
   }
   return slots;
 }

@@ -91,10 +91,13 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   <div class="driver-login-box">
     <div class="shop-brand">{{SHOP_NAME}}</div>
     <h1>Driver Access</h1>
-    <div class="sub">Enter the temporary six-digit code provided by the shop manager.</div>
+    <div class="sub">Enter your name and the temporary four-digit code provided by the shop manager.</div>
     <div class="card">
+      <label class="label" for="driverNameInput">DRIVER NAME</label>
+      <input id="driverNameInput" class="input" type="text" maxlength="40" autocomplete="name" placeholder="Your name">
+      <div class="spacer8"></div>
       <label class="label" for="driverCodeInput">DRIVER CODE</label>
-      <input id="driverCodeInput" class="input driver-code-input" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="000000">
+      <input id="driverCodeInput" class="input driver-code-input" type="text" inputmode="numeric" maxlength="4" autocomplete="one-time-code" placeholder="0000">
       <div class="spacer8"></div>
       <button id="driverLoginBtn" class="btn-ok" type="button">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
@@ -879,7 +882,7 @@ function showDriverLogin(text=""){
   $("appRoot").classList.add("hidden");
   $("driverLoginView").classList.remove("hidden");
   if(text)msg("driverLoginMessage",text,"error");
-  setTimeout(()=>$('driverCodeInput').focus(),60);
+  setTimeout(()=>$('driverNameInput').focus(),60);
 }
 async function checkDriverSession(){
   if(ACCESS_MODE!=="protected")return startApp();
@@ -892,17 +895,20 @@ async function checkDriverSession(){
     showDriverLogin();
   }catch(e){showDriverLogin("Could not check driver access. Check the connection and try again.")}
 }
-$("driverCodeInput").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,6));
+$("driverCodeInput").addEventListener("input",e=>e.target.value=e.target.value.replace(/\D/g,"").slice(0,4));
+$("driverNameInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverCodeInput").focus()});
 $("driverCodeInput").addEventListener("keydown",e=>{if(e.key==="Enter")$("driverLoginBtn").click()});
 $("driverLoginBtn").onclick=async()=>{
+  const driverName=$("driverNameInput").value.trim();
   const code=$("driverCodeInput").value;
-  if(code.length!==6)return msg("driverLoginMessage","Enter the full six-digit code.","error");
+  if(!driverName)return msg("driverLoginMessage","Enter the driver's name.","error");
+  if(code.length!==4)return msg("driverLoginMessage","Enter the full four-digit code.","error");
   $("driverLoginBtn").disabled=true;
   try{
-    const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,code})});
+    const response=await fetch("/api/driver/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,code,driverName})});
     const data=await response.json();
     if(!response.ok)throw new Error(data.code||"LOGIN_FAILED");
-    $("driverCodeInput").value="";startApp();
+    $("driverNameInput").value="";$("driverCodeInput").value="";startApp();
   }catch(e){
     const message=e.message==="TOO_MANY_ATTEMPTS"?"Too many attempts. Wait 10 minutes and try again.":e.message==="SHOP_INACTIVE"?"This shop's subscription is inactive.":"This code is invalid, expired, or has already been used.";
     msg("driverLoginMessage",message,"error");
