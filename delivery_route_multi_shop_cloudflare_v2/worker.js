@@ -185,6 +185,15 @@ async function handleDriverLogin(request,env){
   if(attempts>=20)return json({code:"TOO_MANY_ATTEMPTS"},429);
   await env.AUTH_KV.put(attemptKey,String(attempts+1),{expirationTtl:600});
 
+  const normalisedDriverName=driverName.toLowerCase().replace(/\s+/g," ");
+  for(let slot=1;slot<=maxDriverSlots(shop);slot++){
+    const existing=await getSlot(env,shopId,slot);
+    const existingName=String(existing?.driverName||"").trim().toLowerCase().replace(/\s+/g," ");
+    if(existing?.status==="active"&&existingName===normalisedDriverName){
+      return json({code:"DRIVER_NAME_IN_USE"},409);
+    }
+  }
+
   const apiKey=apiKeyForShop(env,shopId);
   if(!apiKey)return json({code:"API_KEY_MISSING"},500);
   let distanceMeters;

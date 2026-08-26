@@ -3,6 +3,13 @@
   "main": "worker.js",
   "compatibility_date": "2026-08-25",
 
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
+
   "secrets": {
     "required": [
       "GOOGLE_API_KEY_S0001",
