@@ -22,6 +22,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .btn-main{background:var(--primary);color:#fff}.btn-ok{background:var(--ok);color:#fff}.btn-light{background:#eceff2;color:#111}.btn-danger{background:#fff0ee;color:var(--danger);border:2px solid #f2c4be}
 .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.spacer8{height:8px}.count{font-size:21px;font-weight:900;margin:4px 0 12px}
 .order{display:flex;align-items:center;gap:12px;border-top:1px solid #eceef1;padding:13px 0;min-width:0}.order:first-child{border-top:none}.order-code{flex:1;min-width:0;font-size:29px;font-weight:900;letter-spacing:1px;overflow-wrap:anywhere}
+.order.invalid-order{margin:7px 0;padding:13px 10px;border:2px solid #e5483f;border-radius:15px;background:#fff2f0;flex-wrap:wrap}.order.invalid-order .order-code{color:var(--danger)}.invalid-order-note{width:100%;font-size:13px;font-weight:800;color:var(--danger);padding-left:64px}
 .small-btn{width:58px;min-height:58px;border-radius:16px;padding:0;font-size:28px;background:#f1f3f5;color:#111}
 .hint{font-size:15px;line-height:1.45;color:var(--muted);margin-top:10px}.message{margin-top:12px;padding:12px 14px;border-radius:14px;font-weight:700;font-size:16px;display:none}
 .message.show{display:block}.message.error{background:#fff0ee;color:var(--danger)}.message.info{background:#eef4ff;color:#244a7c}.message.ok{background:#ecf8f0;color:#166534}.hidden{display:none!important}
@@ -281,7 +282,7 @@ const UI_TEXT={
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
     orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
     quickCheck:"Quick check: Match each order number and Eircode with the food order before planning.",
-    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",history:"HISTORY",
+    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",confirmClearOrders:"Clear all waiting orders? This cannot be undone.",ordersCleared:"Waiting orders cleared.",invalidEircode:"Google Maps could not verify this exact Irish Eircode.",checkInvalidOrders:"Check the highlighted order(s), edit the Eircode, then plan again.",validationUnavailable:"Eircode verification is temporarily unavailable. Check that the Google Geocoding API is enabled.",edit:"EDIT",history:"HISTORY",
     clearHistory:"CLEAR HISTORY",historyDetail:"HISTORY DETAIL",closeHistory:"CLOSE HISTORY",
     historyEmpty:"Today's completed runs will appear here automatically.",
     nextDelivery:"NEXT DELIVERY",deliverySub:"Deliver one order at a time to reduce mix-ups.",
@@ -303,7 +304,7 @@ const UI_TEXT={
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
     orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
     quickCheck:"规划前快速核对订单编号和餐单上的 Eircode。",
-    plan:"规划配送路线",clearOrders:"清空待送订单",history:"当天记录",
+    plan:"规划配送路线",clearOrders:"清空待送订单",confirmClearOrders:"确定清空全部待送订单吗？此操作无法撤销。",ordersCleared:"待送订单已清空。",invalidEircode:"Google Maps 无法验证这个准确的爱尔兰 Eircode。",checkInvalidOrders:"请修改标红订单的 Eircode，然后重新规划。",validationUnavailable:"暂时无法验证 Eircode，请检查 Google Geocoding API 是否已启用。",edit:"修改",history:"当天记录",
     clearHistory:"清空记录",historyDetail:"配送记录详情",closeHistory:"关闭记录",
     historyEmpty:"今天完成的配送会显示在这里。",
     nextDelivery:"下一单",deliverySub:"一单一单确认，减少送错餐。",
@@ -393,6 +394,7 @@ let startPoint="W91 X6F7";
 let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
+let invalidOrderCodes=new Set();
 const $=id=>document.getElementById(id);
 
 function save(){
@@ -479,16 +481,19 @@ function renderOrders(){
   $("orderList").innerHTML="";
   orders.forEach((order,i)=>{
     const row=document.createElement("div");
-    row.className="order";
+    const isInvalid=invalidOrderCodes.has(norm(order.code));
+    row.className=`order${isInvalid?" invalid-order":""}`;
+    row.dataset.orderId=String(order.id);
     row.innerHTML=`<div style="min-width:52px;font-size:26px;font-weight:1000">#${order.id}</div>
       <div class="order-code">${order.code}</div>
       <div class="order-actions">
-        <button class="edit-mini" data-action="edit">EDIT</button>
+        <button class="edit-mini" data-action="edit">${t("edit")}</button>
         <button class="small-btn" data-action="delete">×</button>
-      </div>`;
+      </div>${isInvalid?`<div class="invalid-order-note">${t("invalidEircode")}</div>`:""}`;
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
+      invalidOrderCodes.delete(norm(order.code));
       route=[];
       completed=[];
       activeBatch=null;
@@ -610,6 +615,7 @@ $("saveEditOrderBtn").onclick=async()=>{
   const oldCode=order.code;
   const savedContext=editingContext;
   order.code=code;
+  invalidOrderCodes.delete(norm(oldCode));
 
   // Keep the same permanent order number everywhere.
   orders.forEach(o=>{if(o.id===editingOrderId)o.code=code});
@@ -740,12 +746,12 @@ function addOrder(){
   if(!valid(f)){msg("inputMessage","Please enter a full 7-character Eircode.","error");return focusInput()}
   if(f===startPoint){msg("inputMessage","That is the current starting point.","error");return focusInput()}
   if(orders.some(o=>o.code===f)){msg("inputMessage","That Eircode is already in the list.","error");return focusInput()}
-  orders.push({id:getNextOrderId(),code:f});route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
+  orders.push({id:getNextOrderId(),code:f});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
 }
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
 $("addBtn").onclick=addOrder;
-$("clearBtn").onclick=()=>{orders=[];route=[];completed=[];activeBatch=null;save();renderOrders();msg("routeMessage","Waiting orders cleared.","info")};
+$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];route=[];completed=[];activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
 
 
 async function resolveStartOrigin(){
@@ -759,6 +765,7 @@ async function resolveStartOrigin(){
 async function plan(){
   startPoint="W91 X6F7";
   if(!orders.length)return msg("routeMessage","Add at least one order first.","error");
+  invalidOrderCodes.clear();renderOrders();
 
   $("startBtn").disabled=true;
   $("startBtn").textContent=currentLang()==="zh"?"规划中…":"PLANNING…";
@@ -770,6 +777,7 @@ async function plan(){
     if(!status.secretConfigured) throw new Error("API_KEY_MISSING");
 
     const data=await requestBackendPlan(orders);
+    invalidOrderCodes.clear();
     const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
     route=data.route.map(item=>byId[String(item.id)] || item);
     completed=[];
@@ -797,13 +805,15 @@ async function plan(){
     }else if(e?.message==="API_KEY_MISSING"){
       msg("routeMessage","Routing is not configured for this shop.","error");
     }else if(e?.message==="GOOGLE_ROUTE_MISSING" && e.badCodes?.length){
-      const labels=e.badCodes.map(code=>{
-        const o=orders.find(x=>x.code===code);
-        return o?`ORDER #${o.id} · ${code}`:code;
-      }).join(", ");
-      msg("routeMessage",`Check ${labels}. A driving route could not be found.`,"error");
+      invalidOrderCodes=new Set(e.badCodes.map(norm));
+      renderOrders();
+      msg("routeMessage",t("checkInvalidOrders"),"error");
+      const firstBad=orders.find(order=>invalidOrderCodes.has(norm(order.code)));
+      if(firstBad)document.querySelector(`[data-order-id="${firstBad.id}"]`)?.scrollIntoView({behavior:"smooth",block:"center"});
     }else if(e?.message==="RATE_LIMITED"){
       msg("routeMessage","Too many route requests. Please try again shortly.","error");
+    }else if(e?.message==="EIRCODE_VALIDATION_UNAVAILABLE"){
+      msg("routeMessage",t("validationUnavailable"),"error");
     }else if(e?.message==="DRIVER_AUTH_REQUIRED"){
       showDriverLogin("Your driver session has expired. Enter a new code.");
     }else{

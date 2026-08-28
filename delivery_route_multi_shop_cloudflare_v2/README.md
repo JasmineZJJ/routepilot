@@ -40,6 +40,7 @@ This creates driver pages, manager pages, the platform Admin and `worker-shop-co
 - KV binding `AUTH_KV` (declared in `wrangler.jsonc`; current Workers Builds can provision it automatically).
 - Secret `AUTH_SIGNING_SECRET` containing a long random value.
 - One Google secret per active shop, for example `GOOGLE_API_KEY_S0001`.
+- Enable both **Routes API** and **Geocoding API** for every Google key. Routes plans the delivery run; Geocoding verifies that each submitted Eircode resolves to the exact Irish postal code instead of a guessed nearby location.
 
 Never commit real secrets to GitHub.
 

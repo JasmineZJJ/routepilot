@@ -431,6 +431,37 @@ async function googleDistanceFromLocation(apiKey,latitude,longitude,destination)
   return distance;
 }
 
+async function validateIrishEircode(apiKey,eircode,env){
+  const cacheKey=`eircode_validation:${normaliseEircode(eircode).replace(/\s/g,"")}`;
+  if(env.AUTH_KV){
+    const cached=await env.AUTH_KV.get(cacheKey);
+    if(cached==="valid")return true;
+    if(cached==="invalid")return false;
+  }
+  const components=`postal_code:${eircode}|country:IE`;
+  const url=`https://maps.googleapis.com/maps/api/geocode/json?components=${encodeURIComponent(components)}&language=en&region=ie&key=${encodeURIComponent(apiKey)}`;
+  const response=await fetch(url);
+  let data=null;try{data=await response.json()}catch(e){}
+  if(!response.ok||!["OK","ZERO_RESULTS"].includes(data?.status)){
+    throw Object.assign(new Error("EIRCODE_VALIDATION_UNAVAILABLE"),{detail:data?.error_message||`Google Geocoding status ${data?.status||response.status}`});
+  }
+  const target=normaliseEircode(eircode);
+  const valid=(data.results||[]).some(result=>{
+    if(result.partial_match)return false;
+    const components=Array.isArray(result.address_components)?result.address_components:[];
+    const postal=components.find(part=>part.types?.includes("postal_code"));
+    const country=components.find(part=>part.types?.includes("country"));
+    return normaliseEircode(postal?.long_name)===target&&String(country?.short_name||"").toUpperCase()==="IE";
+  });
+  if(env.AUTH_KV)await env.AUTH_KV.put(cacheKey,valid?"valid":"invalid",{expirationTtl:30*24*60*60});
+  return valid;
+}
+
+async function invalidIrishEircodes(apiKey,orders,env){
+  const checks=await Promise.all(orders.map(async order=>({code:order.code,valid:await validateIrishEircode(apiKey,order.code,env)})));
+  return checks.filter(item=>!item.valid).map(item=>item.code);
+}
+
 async function googleOneToMany(apiKey,origin,destinations){
   const body={
     origins:[{waypoint:{address:`${origin}, Ireland`}}],
@@ -624,12 +655,17 @@ async function handlePlan(request,env){
   if(!apiKey)return json({code:"API_KEY_MISSING"},500);
 
   try{
+    const invalidCodes=await invalidIrishEircodes(apiKey,orders,env);
+    if(invalidCodes.length)return json({code:"GOOGLE_ROUTE_MISSING",badCodes:invalidCodes},422);
     const result=await buildPlan(shop,apiKey,orders);
     return json(result);
   }catch(e){
     console.error("Route plan error",e);
     if(e?.message==="GOOGLE_ROUTE_MISSING"){
       return json({code:"GOOGLE_ROUTE_MISSING",badCodes:e.badCodes||[]},422);
+    }
+    if(e?.message==="EIRCODE_VALIDATION_UNAVAILABLE"){
+      return json({code:"EIRCODE_VALIDATION_UNAVAILABLE",detail:e.detail||""},503);
     }
     return json({code:"GOOGLE_ERROR",detail:e?.detail||""},502);
   }
