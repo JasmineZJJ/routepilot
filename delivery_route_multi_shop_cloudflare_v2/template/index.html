@@ -135,24 +135,12 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
     <button id="langZhBtn" class="lang-btn" type="button">中文</button>
   </div>
 </div>
-<section id="locationCard" class="card location-card hidden">
-  <div class="location-row"><div><div class="location-title" data-i18n="locationSharing">LOCATION SHARING</div><div id="locationStatus" class="location-status" data-i18n="locationStarting">Starting location sharing automatically…</div></div><button id="locationToggleBtn" class="location-toggle hidden" type="button" data-i18n="retryLocation">RETRY LOCATION</button></div>
-</section>
 <section id="setupView">
 <h1 data-i18n="title">Route Pilot</h1><div class="statuspill">{{SHOP_NAME}} · DELIVERY ROUTE</div>
 <div class="sub" data-i18n="setupSub">Enter a batch of Eircodes, then plan the fastest delivery run.</div>
 <div style="margin:10px 0 18px">
   <a href="help.html" style="font-weight:900;text-decoration:underline"><span data-i18n="howToUse">HOW TO USE</span></a>
 </div>
-
-
-<div class="card">
-<label class="label"><span data-i18n="startFrom">START FROM</span></label>
-<div class="order-code">{{SHOP_EIRCODE}}</div>
-<div class="hint" data-i18n="fixedShop">Fixed shop location.</div>
-</div>
-
-
 
 
 <div class="card">
@@ -429,7 +417,7 @@ async function postDriverActivity(payload){
   }catch(e){return null}
 }
 let locationWatchId=null,lastLocationUpload=0,nativeLocationStarted=false;
-function setLocationStatus(key){$("locationStatus").textContent=t(key)}
+function setLocationStatus(key){const el=$("locationStatus");if(el)el.textContent=t(key)}
 function stopLocationSharing(){
   const nativePlugin=window.Capacitor?.Plugins?.BackgroundGeolocation;
   if(nativeLocationStarted&&nativePlugin){nativeLocationStarted=false;void nativePlugin.stop().catch(()=>{})}
@@ -452,7 +440,7 @@ async function startLocationSharing(){
       },(position,error)=>{
         if(error){
           if(error.code==="NOT_AUTHORIZED")setLocationStatus("locationDenied");else setLocationStatus("locationUnavailable");
-          $("locationToggleBtn")?.classList.remove("hidden");$("locationToggleBtn").textContent=t("retryLocation");nativeLocationStarted=false;return;
+          $("locationToggleBtn")?.classList.remove("hidden");if($("locationToggleBtn"))$("locationToggleBtn").textContent=t("retryLocation");nativeLocationStarted=false;return;
         }
         const latitude=Number(position?.latitude??position?.coords?.latitude),longitude=Number(position?.longitude??position?.coords?.longitude),accuracy=Number(position?.accuracy??position?.coords?.accuracy);
         if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
@@ -466,13 +454,13 @@ async function startLocationSharing(){
   if(ACCESS_MODE!=="protected"||!navigator.geolocation){setLocationStatus("locationUnavailable");$("locationToggleBtn")?.classList.remove("hidden");return}
   setLocationStatus("locationStarting");$("locationToggleBtn")?.classList.add("hidden");
   const onPosition=position=>{
-    setLocationStatus("locationActive");$("locationToggleBtn").classList.add("hidden");
+    setLocationStatus("locationActive");$("locationToggleBtn")?.classList.add("hidden");
     const now=Date.now();if(now-lastLocationUpload<30000)return;lastLocationUpload=now;
     void sendDriverActivity({location:{latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy}});
   };
   const onError=error=>{
     if(error.code===1)setLocationStatus("locationDenied");else setLocationStatus("locationUnavailable");
-    $("locationToggleBtn").classList.remove("hidden");$("locationToggleBtn").textContent=t("retryLocation");locationWatchId=null;
+    $("locationToggleBtn")?.classList.remove("hidden");if($("locationToggleBtn"))$("locationToggleBtn").textContent=t("retryLocation");locationWatchId=null;
   };
   if(locationWatchId!==null)navigator.geolocation.clearWatch(locationWatchId);
   locationWatchId=navigator.geolocation.watchPosition(onPosition,onError,{enableHighAccuracy:true,maximumAge:15000,timeout:15000});
@@ -829,7 +817,7 @@ async function plan(){
 $("startBtn").onclick=plan;
 
 function remaining(){return route.filter(o=>!completed.includes(o.id));}
-function routeActivity(){return {remainingCount:remaining().length,remainingOrders:remaining().map(o=>({id:o.id,code:o.code}))}}
+function routeActivity(){return {remainingCount:remaining().length,remainingOrders:remaining().map(o=>({id:o.id,code:o.code})),deliveredOrders:route.filter(o=>completed.includes(o.id)).map(o=>({id:o.id,code:o.code}))}}
 function showDelivery(){$("setupView").classList.add("hidden");$("returnView")?.classList.add("hidden");$("deliveryView").classList.remove("hidden");renderDelivery();window.scrollTo({top:0})}
 function showSetup(){$("deliveryView").classList.add("hidden");$("returnView")?.classList.add("hidden");$("setupView").classList.remove("hidden");renderStart();renderOrders();renderHistory()}
 function showReturnToShop(){
@@ -974,7 +962,6 @@ function startApp(){
   $("driverLoginView").classList.add("hidden");
   $("appRoot").classList.remove("hidden");
   $("driverLogoutBtn").classList.toggle("hidden",ACCESS_MODE!=="protected");
-  $("locationCard").classList.toggle("hidden",ACCESS_MODE!=="protected");
   if(appStarted)return;
   appStarted=true;
   if(ACCESS_MODE==="protected")void sendDriverActivity(routeActivity());
@@ -1022,7 +1009,7 @@ $("driverLoginBtn").onclick=async()=>{
     msg("driverLoginMessage",message,"error");
   }finally{$("driverLoginBtn").disabled=false}
 };
-$("locationToggleBtn").onclick=()=>startLocationSharing();
+if($("locationToggleBtn"))$("locationToggleBtn").onclick=()=>startLocationSharing();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ACCESS_MODE==="protected")startLocationSharing()});
 $("driverLogoutBtn").onclick=async()=>{stopLocationSharing();try{await fetch("/api/driver/logout",{method:"POST"})}finally{location.reload()}};
 checkDriverSession();

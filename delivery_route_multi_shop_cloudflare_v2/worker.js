@@ -217,9 +217,9 @@ async function handleDriverLogin(request,env){
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
   const now=Date.now();
   const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
-  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],createdAt:now,expiresAt};
+  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],createdAt:now,expiresAt};
   await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
-  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
   await env.AUTH_KV.delete(attemptKey);
   return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
 }
@@ -255,6 +255,8 @@ async function handleDriverActivity(request,env){
     if(!Number.isInteger(remainingCount)||remainingCount<0||remainingCount>500)return json({code:"INVALID_REMAINING_COUNT"},400);
     updated.remainingCount=remainingCount;
   }
+  let remainingOrdersForAssignment=null;
+  let deliveredOrdersForAssignment=null;
   if(payload.remainingOrders!==undefined){
     if(!Array.isArray(payload.remainingOrders)||payload.remainingOrders.length>100)return json({code:"INVALID_REMAINING_ORDERS"},400);
     const remainingOrders=[];
@@ -264,6 +266,29 @@ async function handleDriverActivity(request,env){
       remainingOrders.push({id,code});
     }
     updated.remainingOrders=remainingOrders;updated.remainingCount=remainingOrders.length;
+    remainingOrdersForAssignment=remainingOrders;
+  }
+  if(payload.deliveredOrders!==undefined){
+    if(!Array.isArray(payload.deliveredOrders)||payload.deliveredOrders.length>100)return json({code:"INVALID_DELIVERED_ORDERS"},400);
+    const deliveredOrders=[];
+    for(const raw of payload.deliveredOrders){
+      const id=Number(raw?.id),code=normaliseEircode(raw?.code);
+      if(!Number.isFinite(id)||!code)return json({code:"INVALID_DELIVERED_ORDERS"},400);
+      deliveredOrders.push({id,code});
+    }
+    deliveredOrdersForAssignment=deliveredOrders;
+  }
+  if(remainingOrdersForAssignment!==null||deliveredOrdersForAssignment!==null){
+    const assignments=Array.isArray(updated.orderAssignments)?updated.orderAssignments.slice(-300):[];
+    const byKey=new Map(assignments.map(order=>[`${order.id}|${normaliseEircode(order.code)}`,order]));
+    const now=Date.now();
+    for(const order of deliveredOrdersForAssignment||[]){
+      byKey.set(`${order.id}|${order.code}`,{...order,status:"delivered",updatedAt:now});
+    }
+    for(const order of remainingOrdersForAssignment||[]){
+      byKey.set(`${order.id}|${order.code}`,{...order,status:"pending",updatedAt:now});
+    }
+    updated.orderAssignments=Array.from(byKey.values()).sort((a,b)=>Number(a.updatedAt||0)-Number(b.updatedAt||0)).slice(-300);
   }
   if(payload.location!==undefined){
     const latitude=Number(payload.location?.latitude),longitude=Number(payload.location?.longitude),accuracy=Number(payload.location?.accuracy);
@@ -304,7 +329,7 @@ async function managerStatus(env,shopId){
       if(item.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
       await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);item=null;
     }
-    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),remainingOrders:Array.isArray(item.remainingOrders)?item.remainingOrders:[],location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,remainingOrders:[],location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null});
+    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),remainingOrders:Array.isArray(item.remainingOrders)?item.remainingOrders:[],orderAssignments:Array.isArray(item.orderAssignments)?item.orderAssignments:[],location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null});
   }
   return slots;
 }
