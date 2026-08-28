@@ -281,7 +281,7 @@ const UI_TEXT={
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
     orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
     quickCheck:"Quick check: Match each order number and Eircode with the food order before planning.",
-    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",history:"HISTORY",
+    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",confirmClearOrders:"Clear all waiting orders? This cannot be undone.",ordersCleared:"Waiting orders cleared.",history:"HISTORY",
     clearHistory:"CLEAR HISTORY",historyDetail:"HISTORY DETAIL",closeHistory:"CLOSE HISTORY",
     historyEmpty:"Today's completed runs will appear here automatically.",
     nextDelivery:"NEXT DELIVERY",deliverySub:"Deliver one order at a time to reduce mix-ups.",
@@ -303,7 +303,7 @@ const UI_TEXT={
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
     orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
     quickCheck:"规划前快速核对订单编号和餐单上的 Eircode。",
-    plan:"规划配送路线",clearOrders:"清空待送订单",history:"当天记录",
+    plan:"规划配送路线",clearOrders:"清空待送订单",confirmClearOrders:"确定清空全部待送订单吗？此操作无法撤销。",ordersCleared:"待送订单已清空。",history:"当天记录",
     clearHistory:"清空记录",historyDetail:"配送记录详情",closeHistory:"关闭记录",
     historyEmpty:"今天完成的配送会显示在这里。",
     nextDelivery:"下一单",deliverySub:"一单一单确认，减少送错餐。",
@@ -745,7 +745,7 @@ function addOrder(){
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
 $("addBtn").onclick=addOrder;
-$("clearBtn").onclick=()=>{orders=[];route=[];completed=[];activeBatch=null;save();renderOrders();msg("routeMessage","Waiting orders cleared.","info")};
+$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];route=[];completed=[];activeBatch=null;save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
 
 
 async function resolveStartOrigin(){
