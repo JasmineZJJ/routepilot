@@ -10,7 +10,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{
 
 const DRIVER_SESSION_SECONDS=12*60*60;
 const MANAGER_SESSION_SECONDS=30*24*60*60;
-const DEFAULT_MAX_DRIVER_SLOTS=3;
+const DEFAULT_MAX_DRIVER_SLOTS=5;
 
 function cookieValue(request,name){
   const raw=request.headers.get("Cookie")||"";
@@ -327,6 +327,10 @@ async function handleManagerApi(request,env,url){
     const slotNumber=Number(payload.slot);
     if(slotNumber<1 || slotNumber>maxDriverSlots(shop))return json({code:"INVALID_SLOT"},400);
     const slot=await getSlot(env,shopId,slotNumber);
+    const expectedCreatedAt=Number(payload.expectedCreatedAt);
+    if(!slot || !Number.isFinite(expectedCreatedAt) || Number(slot.createdAt)!==expectedCreatedAt){
+      return json({code:"SLOT_CHANGED"},409);
+    }
     if(slot?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${slot.codeHash}`);
     if(slot?.sessionHash)await env.AUTH_KV.delete(`driver_session:${slot.sessionHash}`);
     await env.AUTH_KV.delete(`slot:${shopId}:${slotNumber}`);

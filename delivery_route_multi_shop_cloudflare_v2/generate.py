@@ -65,7 +65,7 @@ def main():
             raise SystemExit(f"Invalid access_mode for {sid}: {access_mode}. Use protected or open.")
 
         try:
-            max_driver_slots=int((row.get("max_driver_slots") or "3").strip())
+            max_driver_slots=int((row.get("max_driver_slots") or "5").strip())
         except ValueError:
             raise SystemExit(f"Invalid max_driver_slots for {sid}. Use a whole number from 1 to 20.")
         if max_driver_slots<1 or max_driver_slots>20:

@@ -41,7 +41,7 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
     <div class="card shop-access">
       <div class="label" data-i18n="shopAccess">DRIVER SHOP ACCESS</div>
       <div class="shop-code">W91 X6F7</div>
-      <div class="row"><button id="copyCodeBtn" class="light" type="button" data-i18n="copyCode">COPY EIRCODE</button><button id="shareShopBtn" class="green" type="button" data-i18n="shareDriver">SHARE WITH DRIVER</button></div>
+      <button id="shareShopBtn" class="green" type="button" data-i18n="shareDriverPage">SHARE DRIVER PAGE</button>
       <div class="hint" data-i18n="qrHint">Drivers enter this Eircode in the app, or open the driver page directly.</div>
     </div>
 
@@ -63,11 +63,11 @@ button,a.button{width:100%;min-height:54px;border:0;border-radius:14px;padding:1
 <script>
 const SHOP_ID="S0001";
 const SHOP_EIRCODE="W91 X6F7";
-const MAX_DRIVER_SLOTS=3;
+const MAX_DRIVER_SLOTS=5;
 const $=id=>document.getElementById(id);
 const UI_TEXT={
-  en:{manager:"SHOP MANAGER",subtitle:"Manage up to {count} temporary driver sessions for this shop.",managerCode:"MANAGER CODE",signIn:"SIGN IN",subscription:"SUBSCRIPTION",sessionHint:"Driver access is limited to this shop. Sessions expire automatically after 12 hours.",accessCodes:"DRIVER ACCESS CODES",generate:"GENERATE CODES FOR AVAILABLE SLOTS",codeHint:"Each four-digit code works once and expires after 30 minutes if unused. Unused codes remain visible here until used or expired.",driverSlots:"DRIVER SLOTS",logoutAll:"LOG OUT ALL DRIVERS",driverPage:"DRIVER PAGE",openDriverPage:"OPEN DRIVER PAGE",shareDriver:"SHARE WITH DRIVER",shareCopied:"Driver link and code copied.",shareFailed:"Could not share this driver code.",delivered:"Delivered",remaining:"Remaining",orders:"orders",locationNotShared:"Location not shared",locationUpdated:"Location updated",locationStale:"Location stale",viewLocation:"VIEW LOCATION",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"For login, access-code, route or account issues, message this number on WhatsApp for direct assistance.",subscriptionActive:"Subscription active",subscriptionInactive:"Subscription inactive",active:"ACTIVE",inactive:"INACTIVE",driver:"DRIVER",driverName:"Driver",codeWaiting:"Code waiting",available:"Available",expires:"Expires",availableNew:"Available for a new driver",revoke:"REVOKE / FREE SLOT",oneUse:"ONE USE",minutes:"30 MIN",managerNotConfigured:"The Route Pilot administrator has not created this shop's manager code yet.",invalidManager:"Manager code is not valid.",noSlots:"No available slots. Existing unused codes are still shown.",confirmRevoke:"Log out Driver {slot} and free this slot?",confirmAll:"Log out all drivers and cancel all unused codes?",allAvailable:"All driver slots are now available."},
-  zh:{manager:"店铺管理",subtitle:"管理本店最多 {count} 个临时司机登录位置。",managerCode:"店铺管理码",signIn:"登录",subscription:"订阅状态",sessionHint:"司机权限仅限本店使用，登录后会在 12 小时后自动退出。",accessCodes:"司机登录验证码",generate:"为可用位置生成验证码",codeHint:"每个四位验证码仅能使用一次，未使用时 30 分钟后过期。未使用的验证码会一直显示到被使用或过期。",driverSlots:"司机位置",logoutAll:"退出全部司机",driverPage:"司机页面",openDriverPage:"打开司机页面",shareDriver:"发送给司机",shareCopied:"司机网址和验证码已复制。",shareFailed:"无法分享这个司机验证码。",delivered:"已送达",remaining:"剩余",orders:"单",locationNotShared:"未共享位置",locationUpdated:"位置更新时间",locationStale:"位置已过时",viewLocation:"查看位置",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"如遇登录、验证码、路线或账户问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",subscriptionActive:"订阅已启用",subscriptionInactive:"订阅未启用",active:"使用中",inactive:"未启用",driver:"司机",driverName:"司机姓名",codeWaiting:"等待使用",available:"可用",expires:"到期时间",availableNew:"可供新司机使用",revoke:"注销并释放位置",oneUse:"仅限一次",minutes:"30 分钟",managerNotConfigured:"Route Pilot 管理员尚未设置本店的管理码。",invalidManager:"店铺管理码不正确。",noSlots:"目前没有空余位置，已有的未使用验证码仍显示在上方。",confirmRevoke:"确定退出司机 {slot} 并释放这个位置吗？",confirmAll:"确定退出全部司机并取消所有未使用的验证码吗？",allAvailable:"所有司机位置现在都可以使用。"}
+  en:{manager:"SHOP MANAGER",subtitle:"Manage up to {count} temporary driver sessions for this shop.",managerCode:"MANAGER CODE",signIn:"SIGN IN",subscription:"SUBSCRIPTION",sessionHint:"Driver access is limited to this shop. Sessions expire automatically after 12 hours.",accessCodes:"DRIVER ACCESS CODES",generate:"GENERATE CODES FOR AVAILABLE SLOTS",codeHint:"Each four-digit code works once and expires after 30 minutes if unused. Unused codes remain visible here until used or expired.",driverSlots:"DRIVER SLOTS",logoutAll:"LOG OUT ALL DRIVERS",driverPage:"DRIVER PAGE",openDriverPage:"OPEN DRIVER PAGE",shareDriver:"SHARE WITH DRIVER",shareCopied:"Driver link and code copied.",shareFailed:"Could not share this driver code.",delivered:"Delivered",remaining:"Remaining",orders:"orders",locationNotShared:"Location not shared",locationUpdated:"Location updated",locationStale:"Location stale",viewLocation:"VIEW LOCATION",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"For login, access-code, route or account issues, message this number on WhatsApp for direct assistance.",subscriptionActive:"Subscription active",subscriptionInactive:"Subscription inactive",active:"ACTIVE",inactive:"INACTIVE",driver:"DRIVER",driverName:"Driver",codeWaiting:"Code waiting",available:"Available",expires:"Expires",availableNew:"Available for a new driver",revoke:"REVOKE / FREE SLOT",oneUse:"ONE USE",minutes:"30 MIN",managerNotConfigured:"The Route Pilot administrator has not created this shop's manager code yet.",invalidManager:"Manager code is not valid.",noSlots:"No available slots. Existing unused codes are still shown.",confirmRevoke:"Are you sure you want to log out “{name}” and free this driver slot?",slotChanged:"This driver slot has changed. The dashboard has been refreshed; no driver was logged out.",confirmAll:"Log out all drivers and cancel all unused codes?",allAvailable:"All driver slots are now available."},
+  zh:{manager:"店铺管理",subtitle:"管理本店最多 {count} 个临时司机登录位置。",managerCode:"店铺管理码",signIn:"登录",subscription:"订阅状态",sessionHint:"司机权限仅限本店使用，登录后会在 12 小时后自动退出。",accessCodes:"司机登录验证码",generate:"为可用位置生成验证码",codeHint:"每个四位验证码仅能使用一次，未使用时 30 分钟后过期。未使用的验证码会一直显示到被使用或过期。",driverSlots:"司机位置",logoutAll:"退出全部司机",driverPage:"司机页面",openDriverPage:"打开司机页面",shareDriver:"发送给司机",shareCopied:"司机网址和验证码已复制。",shareFailed:"无法分享这个司机验证码。",delivered:"已送达",remaining:"剩余",orders:"单",locationNotShared:"未共享位置",locationUpdated:"位置更新时间",locationStale:"位置已过时",viewLocation:"查看位置",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"如遇登录、验证码、路线或账户问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",subscriptionActive:"订阅已启用",subscriptionInactive:"订阅未启用",active:"使用中",inactive:"未启用",driver:"司机",driverName:"司机姓名",codeWaiting:"等待使用",available:"可用",expires:"到期时间",availableNew:"可供新司机使用",revoke:"注销并释放位置",oneUse:"仅限一次",minutes:"30 分钟",managerNotConfigured:"Route Pilot 管理员尚未设置本店的管理码。",invalidManager:"店铺管理码不正确。",noSlots:"目前没有空余位置，已有的未使用验证码仍显示在上方。",confirmRevoke:"确定要退出“{name}”并释放该司机位置吗？",slotChanged:"该司机位置已经发生变化，管理页面已刷新，没有司机被退出。",confirmAll:"确定退出全部司机并取消所有未使用的验证码吗？",allAvailable:"所有司机位置现在都可以使用。"}
 };
 Object.assign(UI_TEXT.en,{nextDeliveryManager:"NEXT DELIVERY",afterThat:"AFTER THAT",noPendingOrders:"No pending orders"});
 Object.assign(UI_TEXT.zh,{nextDeliveryManager:"下一单",afterThat:"之后的订单",noPendingOrders:"没有待送订单"});
@@ -77,6 +77,8 @@ Object.assign(UI_TEXT.en,{appShopCode:"DRIVER APP SHOP CODE"});
 Object.assign(UI_TEXT.zh,{appShopCode:"司机 APP 店铺代码"});
 Object.assign(UI_TEXT.en,{shopAccess:"DRIVER SHOP ACCESS",copyCode:"COPY EIRCODE",qrHint:"Drivers enter this Eircode in the app, or open the driver page directly.",shareCopied:"Eircode and driver link copied.",shareFailed:"Could not share driver access."});
 Object.assign(UI_TEXT.zh,{shopAccess:"司机进入店铺",copyCode:"复制 EIRCODE",qrHint:"司机可在 APP 输入这个 Eircode，或直接打开司机网页。",shareCopied:"Eircode 和司机网址已复制。",shareFailed:"无法分享司机入口。"});
+Object.assign(UI_TEXT.en,{shareDriverPage:"SHARE DRIVER PAGE"});
+Object.assign(UI_TEXT.zh,{shareDriverPage:"分享司机页面"});
 let lastSlots=[];
 let lastShopStatus=null;
 const expandedRoutes=new Set();
@@ -117,7 +119,7 @@ function renderSlots(slots){
     const locationState=item.status==="active"?`<div class="slot-meta">${locationAge===null?t("locationNotShared"):`${locationAge>120?t("locationStale"):t("locationUpdated")}: ${locationAge}s`}</div>`:"";
     const locationLink=item.location&&Number.isFinite(Number(item.location.latitude))&&Number.isFinite(Number(item.location.longitude))?`<a class="location-link" href="https://www.google.com/maps?q=${Number(item.location.latitude)},${Number(item.location.longitude)}" target="_blank" rel="noopener">${t("viewLocation")}</a>`:"";
     div.innerHTML=`<div class="slot-top"><div class="slot-name">${t("driver")} ${item.slot}</div><div class="slot-status">${status}</div></div>${name}${delivered}${routePreview}${locationState}${locationLink}<div class="slot-meta">${item.expiresAt?`${t("expires")} ${formatTime(item.expiresAt)}`:t("availableNew")}</div>${item.status!=="available"?`<button class="light" data-slot="${item.slot}">${t("revoke")}</button>`:""}`;
-    div.querySelector("button[data-slot]")?.addEventListener("click",()=>revoke(item.slot));
+    div.querySelector("button[data-slot]")?.addEventListener("click",()=>revoke(item));
     div.querySelector("button[data-route-slot]")?.addEventListener("click",()=>{expandedRoutes.has(item.slot)?expandedRoutes.delete(item.slot):expandedRoutes.add(item.slot);renderSlots(lastSlots)});
     $("slots").appendChild(div);
   });
@@ -149,12 +151,17 @@ $("loginBtn").onclick=async()=>{
   catch(e){showMessage("loginMessage",e.message==="MANAGER_NOT_CONFIGURED"?t("managerNotConfigured"):t("invalidManager"))}
   finally{$("loginBtn").disabled=false}
 };
-$("copyCodeBtn").onclick=async()=>{try{await navigator.clipboard.writeText(SHOP_EIRCODE);showMessage("dashboardMessage",t("shareCopied"),"ok")}catch(e){showMessage("dashboardMessage",t("shareFailed"))}};
 $("shareShopBtn").onclick=shareShop;
-async function revoke(slot){
-  if(!confirm(t("confirmRevoke").replace("{slot}",slot)))return;
-  try{const data=await api("/api/manager/revoke",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,slot})});renderSlots(data.slots)}
-  catch(e){showMessage("dashboardMessage",e.message)}
+async function revoke(item){
+  const driverLabel=item.driverName||`${t("driver")} ${item.slot}`;
+  if(!confirm(t("confirmRevoke").replace("{name}",driverLabel)))return;
+  try{
+    const data=await api("/api/manager/revoke",{method:"POST",body:JSON.stringify({shopId:SHOP_ID,slot:item.slot,expectedCreatedAt:item.createdAt})});
+    renderSlots(data.slots);
+  }catch(e){
+    if(e.message==="SLOT_CHANGED"){await loadDashboard();showMessage("dashboardMessage",t("slotChanged"));return}
+    showMessage("dashboardMessage",e.message);
+  }
 }
 $("revokeAllBtn").onclick=async()=>{
   if(!confirm(t("confirmAll")))return;

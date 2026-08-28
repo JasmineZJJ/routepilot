@@ -25,6 +25,8 @@ Use `protected` for production subscriptions. `open` is a legacy/public mode whe
 Set `max_driver_slots` separately for each shop from `1` to `20`; if omitted, it defaults to `3`.
 Drivers enter the shop Eircode in the app. The Eircode must match an active shop, and starting a new driver session requires the device to be within 1 km of that shop.
 
+The standard driver limit is 5 slots per shop. Set `max_driver_slots` to `10` for a busy shop; values from 1 to 20 are supported.
+
 ## Build
 
 ```text
