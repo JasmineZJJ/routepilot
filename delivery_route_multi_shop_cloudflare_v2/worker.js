@@ -162,6 +162,20 @@ async function handleDriverSession(request,env,url){
   }
 }
 
+async function handleCurrentDriverSession(request,env){
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message,authenticated:false},500)}
+  const token=cookieValue(request,"rp_driver");
+  if(!token)return json({authenticated:false},200);
+  const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
+  const session=await readJsonKV(env,`driver_session:${tokenHash}`);
+  if(!session||Number(session.expiresAt)<=Date.now())return json({authenticated:false},200);
+  const shop=SHOPS[session.shopId];
+  if(!shop||shop.status!=="active")return json({authenticated:false},200);
+  const slot=await getSlot(env,session.shopId,Number(session.slot));
+  if(!slot||slot.sessionHash!==tokenHash)return json({authenticated:false},200);
+  return json({authenticated:true,shopId:session.shopId,siteName:shop.siteName,shopName:shop.name,expiresAt:session.expiresAt},200);
+}
+
 async function handleDriverLogin(request,env){
   try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
   let payload;
@@ -678,6 +692,11 @@ export default {
     if(url.pathname==="/api/driver/session"){
       if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleDriverSession(request,env,url);
+    }
+
+    if(url.pathname==="/api/driver/current-session"){
+      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleCurrentDriverSession(request,env);
     }
 
     if(url.pathname==="/api/driver/login"){
