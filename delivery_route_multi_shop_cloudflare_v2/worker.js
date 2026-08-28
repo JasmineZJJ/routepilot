@@ -612,6 +612,30 @@ function resolveAppShop(value){
   return null;
 }
 
+async function handleResolveAppShop(request,env){
+  try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
+  let payload;try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const match=resolveAppShop(payload?.code);
+  if(!match)return json({code:"UNKNOWN_SHOP"},404);
+  if(match.shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
+  const latitude=Number(payload?.location?.latitude),longitude=Number(payload?.location?.longitude),accuracy=Number(payload?.location?.accuracy);
+  if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return json({code:"SHOP_LOCATION_REQUIRED"},400);
+  if(Number.isFinite(accuracy)&&accuracy>500)return json({code:"LOCATION_NOT_ACCURATE"},400);
+  const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+  const attemptKey=`shop_entry_attempt:${match.shopId}:${ip}`;
+  const attempts=Number(await env.AUTH_KV.get(attemptKey)||0);
+  if(attempts>=20)return json({code:"TOO_MANY_ATTEMPTS"},429);
+  await env.AUTH_KV.put(attemptKey,String(attempts+1),{expirationTtl:600});
+  const apiKey=apiKeyForShop(env,match.shopId);
+  if(!apiKey)return json({code:"API_KEY_MISSING"},500);
+  let distanceMeters;
+  try{distanceMeters=await googleDistanceFromLocation(apiKey,latitude,longitude,match.shop.eircode)}
+  catch(e){console.error("App shop proximity check failed",match.shopId,e?.message||e);return json({code:"LOCATION_CHECK_FAILED"},502)}
+  if(!Number.isFinite(distanceMeters)||distanceMeters>1000)return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
+  await env.AUTH_KV.delete(attemptKey);
+  return json({ok:true,shopName:match.shop.name,siteName:match.shop.siteName},200);
+}
+
 async function handlePlan(request,env){
   let payload;
   try{
@@ -739,11 +763,8 @@ export default {
     }
 
     if(url.pathname==="/api/app/resolve-shop"){
-      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
-      const match=resolveAppShop(url.searchParams.get("code"));
-      if(!match)return json({code:"UNKNOWN_SHOP"},404);
-      if(match.shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
-      return json({ok:true,shopName:match.shop.name,siteName:match.shop.siteName},200);
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleResolveAppShop(request,env);
     }
 
     if(url.pathname==="/api/plan"){

@@ -21,6 +21,8 @@ h1{margin:4px 0;font-size:34px;line-height:1.05;letter-spacing:-.8px}.sub{color:
 button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;font-weight:900;padding:14px 18px;cursor:pointer;touch-action:manipulation}
 .btn-main{background:var(--primary);color:#fff}.btn-ok{background:var(--ok);color:#fff}.btn-light{background:#eceff2;color:#111}.btn-danger{background:#fff0ee;color:var(--danger);border:2px solid #f2c4be}
 .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.spacer8{height:8px}.count{font-size:21px;font-weight:900;margin:4px 0 12px}
+.nav-choice{display:grid;grid-template-columns:1fr;gap:9px}.btn-waze{background:#fff;color:#111;border:2px solid #111}
+.navigation-preference{margin:12px 0 4px}.navigation-preference .label{font-size:15px;margin-bottom:8px}.navigation-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:#eef1f4;border-radius:15px}.navigation-tab{min-height:48px;padding:9px 10px;border-radius:12px;background:transparent;color:#4b5563;font-size:15px}.navigation-tab.active{background:#fff;color:#111;box-shadow:0 1px 6px rgba(0,0,0,.13)}
 .order{display:flex;align-items:center;gap:12px;border-top:1px solid #eceef1;padding:13px 0;min-width:0}.order:first-child{border-top:none}.order-code{flex:1;min-width:0;font-size:29px;font-weight:900;letter-spacing:1px;overflow-wrap:anywhere}
 .order.invalid-order{margin:7px 0;padding:13px 10px;border:2px solid #e5483f;border-radius:15px;background:#fff2f0;flex-wrap:wrap}.order.invalid-order .order-code{color:var(--danger)}.invalid-order-note{width:100%;font-size:13px;font-weight:800;color:var(--danger);padding-left:64px}
 .small-btn{width:58px;min-height:58px;border-radius:16px;padding:0;font-size:28px;background:#f1f3f5;color:#111}
@@ -104,6 +106,13 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
     <div class="card">
       <label class="label" for="driverNameInput" data-i18n="driverName">DRIVER NAME</label>
       <input id="driverNameInput" class="input" type="text" maxlength="40" autocomplete="name" placeholder="Your name" data-i18n-placeholder="yourName">
+      <div class="navigation-preference">
+        <div class="label" data-i18n="navigationPreference">PREFERRED NAVIGATION</div>
+        <div class="navigation-tabs" role="group" aria-label="Preferred navigation app">
+          <button id="preferGoogleBtn" class="navigation-tab active" type="button">GOOGLE MAPS</button>
+          <button id="preferWazeBtn" class="navigation-tab" type="button">WAZE</button>
+        </div>
+      </div>
       <div class="spacer8"></div>
       <button id="driverLoginBtn" class="btn-ok" type="button" data-i18n="startDriverSession">START DRIVER SESSION</button>
       <div id="driverLoginMessage" class="message"></div>
@@ -167,9 +176,8 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 </div>
 
 <div class="card">
-  <button id="homeReturnBtn" class="btn-light">
-    <span data-i18n="homeReturn">NAVIGATE BACK TO SHOP</span>
-  </button>
+  <div class="next-title" data-i18n="homeReturn">NAVIGATE BACK TO SHOP</div>
+  <div class="nav-choice"><button id="homeReturnBtn" class="btn-main">GOOGLE MAPS</button></div>
   <div class="hint" data-i18n="homeReturnHint">Use this anytime you need to navigate back to the shop.</div>
 </div>
 
@@ -200,7 +208,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
   <div class="next-title"><span data-i18n="nextDelivery">NEXT DELIVERY</span></div>
   <div id="nextCode" class="next-code">—</div>
-  <button id="singleNavBtn" class="btn-main"><span data-i18n="navigateOrder">NAVIGATE TO THIS ORDER</span></button>
+  <div class="nav-choice"><button id="singleNavBtn" class="btn-main">GOOGLE MAPS</button></div>
   <div class="spacer8"></div>
   <button id="editCurrentBtn" class="btn-light"><span data-i18n="editEircode">EDIT EIRCODE</span></button>
   <div class="spacer8"></div>
@@ -246,7 +254,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
   <div class="next-title" data-i18n="returnTo">RETURN TO</div>
   <div id="returnShopCode" class="next-code">—</div>
-  <button id="returnNavBtn" class="btn-ok"><span data-i18n="navigateBack">NAVIGATE BACK TO SHOP</span></button>
+  <div class="nav-choice"><button id="returnNavBtn" class="btn-ok">GOOGLE MAPS</button></div>
   <div class="spacer8"></div>
   <button id="finishRunBtn" class="btn-finish-small"><span data-i18n="finishRun">✓ FINISH RUN</span></button>
   <div class="hint" data-i18n="finishHint">Finish the run after you have started navigation or arrived back at the shop.</div>
@@ -277,6 +285,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <script>
 const UI_TEXT={
   en:{
+    navigationPreference:"PREFERRED NAVIGATION",
     driverAccess:"Driver Access",driverAccessSub:"Enter your name to start this delivery shift.",driverName:"DRIVER NAME",yourName:"Your name",startDriverSession:"START DRIVER SESSION",driverCodeHint:"Your location is checked once to confirm you are within 1 km of the shop. After login, this device stays signed in for up to 12 hours.",locationHelpTitle:"Trouble getting in?",locationHelpIntro:"Route Pilot needs your precise location to confirm you are within 1 km of the shop.",loginSafari1:"Open iPhone Settings → Privacy & Security → Location Services.",loginSafari2:"Turn on Location Services. Select Safari Websites, choose While Using the App and enable Precise Location.",loginSafari3:"Return to Safari, reload this page and tap Allow when asked.",loginChrome1:"Open iPhone Settings → Privacy & Security → Location Services.",loginChrome2:"Select Chrome, choose While Using the App and enable Precise Location.",loginChrome3:"Return to Chrome, reload this page and tap Allow when asked.",loginLocationNote:"If this page opened inside WhatsApp, open it in Safari or Chrome first.",enterDriverName:"Enter the driver's name.",tooManyAttempts:"Too many attempts. Wait 10 minutes and try again.",noDriverSlots:"All driver slots are currently in use. Ask the shop manager to free a slot.",driverNameInUse:"This driver name is already signed in. Use the original device, or add a surname initial if two drivers have the same name.",shopInactive:"This shop's subscription is inactive.",sessionExpired:"Your 12-hour driver session has expired. Enter your name to start a new shift.",driverAccessUnavailable:"Driver access is not configured yet. Contact the Route Pilot administrator.",connectionCheck:"Could not check driver access. Check the connection and try again.",shopLocationRequired:"Allow location to confirm you are near the shop, then try again.",outsideShopArea:"You must be within 1 km of the shop to start a driver session.",locationNotAccurate:"Your location is not accurate enough yet. Move near a window and try again.",locationCheckFailed:"The shop distance could not be verified. Try again shortly.",shopRouteKeyMissing:"Shop route access is not configured. Contact Route Pilot support.",
     title:"Route Pilot",howToUse:"HOW TO USE",setupSub:"Enter a batch of Eircodes, then plan the fastest delivery run.",startFrom:"START FROM",fixedShop:"Fixed shop location.",
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",
@@ -299,6 +308,7 @@ const UI_TEXT={
     locationSharing:"LOCATION SHARING",locationStarting:"Starting location sharing automatically…",retryLocation:"RETRY LOCATION",locationActive:"Location sharing is active while Route Pilot is open.",locationActiveNative:"Background location sharing is active during this delivery shift.",locationDenied:"Location was not allowed. Enable it in browser settings; Route Pilot still works normally.",locationUnavailable:"Location is unavailable. Route Pilot still works normally.",cancel:"CANCEL",save:"SAVE"
   },
   zh:{
+    navigationPreference:"偏好导航软件",
     driverAccess:"司机登录",driverAccessSub:"输入姓名即可开始本次送餐。",driverName:"司机姓名",yourName:"输入姓名",startDriverSession:"开始本次送餐",driverCodeHint:"登录时会检查一次是否在店铺 1km 内，登录成功后本设备最长保持登录 12 小时。",locationHelpTitle:"无法进入？",locationHelpIntro:"Route Pilot 需要精确位置来确认你在店铺 1km 范围内。",loginSafari1:"打开 iPhone 设置 → 隐私与安全性 → 定位服务。",loginSafari2:"开启定位服务，选择 Safari 网站，设为使用 App 期间，并开启精确位置。",loginSafari3:"返回 Safari，刷新本页面；系统询问时点击允许。",loginChrome1:"打开 iPhone 设置 → 隐私与安全性 → 定位服务。",loginChrome2:"选择 Chrome，设为使用 App 期间，并开启精确位置。",loginChrome3:"返回 Chrome，刷新本页面；系统询问时点击允许。",loginLocationNote:"如果本页面是在 WhatsApp 内打开的，请先使用 Safari 或 Chrome 打开。",enterDriverName:"请输入司机姓名。",tooManyAttempts:"尝试次数过多，请等待 10 分钟后重试。",noDriverSlots:"当前司机名额已满，请让店铺管理员释放一个名额。",driverNameInUse:"这个司机姓名已经登录。请继续使用原设备；如果两名司机重名，请在姓名后加姓氏首字母。",shopInactive:"这家店的订阅目前未启用。",sessionExpired:"本次 12 小时司机会话已过期，请重新输入姓名。",driverAccessUnavailable:"司机登录尚未配置，请联系 Route Pilot 管理员。",connectionCheck:"无法检查司机登录状态，请检查网络后重试。",shopLocationRequired:"请允许定位以确认你在店铺附近，然后重试。",outsideShopArea:"需要在店铺 1km 范围内才能开始司机会话。",locationNotAccurate:"当前定位不够准确，请靠近窗边后重试。",locationCheckFailed:"暂时无法验证与店铺的距离，请稍后重试。",shopRouteKeyMissing:"这家店的路线权限尚未配置，请联系 Route Pilot 客服。",
     title:"Route Pilot",howToUse:"使用说明",setupSub:"输入一批配送 Eircode，然后规划最快配送路线。",startFrom:"出发店铺",fixedShop:"固定店铺地址",
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",
@@ -891,6 +901,20 @@ function buildFullRouteUrl(){
 
   return url;
 }
+function googleSingleUrl(destination){return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination+", Ireland")}&travelmode=driving&dir_action=navigate`}
+function wazeSingleUrl(destination){return `https://waze.com/ul?q=${encodeURIComponent(destination+", Ireland")}&navigate=yes&utm_source=route_pilot`}
+let preferredNavigation=localStorage.getItem("rp_preferred_navigation")==="waze"?"waze":"google";
+function preferredNavigationUrl(destination){return preferredNavigation==="waze"?wazeSingleUrl(destination):googleSingleUrl(destination)}
+function renderNavigationPreference(){
+  $("preferGoogleBtn")?.classList.toggle("active",preferredNavigation==="google");
+  $("preferWazeBtn")?.classList.toggle("active",preferredNavigation==="waze");
+  const label=preferredNavigation==="waze"?"WAZE":"GOOGLE MAPS";
+  ["singleNavBtn","homeReturnBtn","returnNavBtn"].forEach(id=>{if($(id))$(id).textContent=label});
+}
+function setPreferredNavigation(value){preferredNavigation=value;localStorage.setItem("rp_preferred_navigation",value);renderNavigationPreference()}
+$("preferGoogleBtn").onclick=()=>setPreferredNavigation("google");
+$("preferWazeBtn").onclick=()=>setPreferredNavigation("waze");
+renderNavigationPreference();
 $("openFullRouteBtn").onclick=()=>{const u=buildFullRouteUrl();if(u)window.location.href=u};
 $("finishAllBtn").onclick=()=>{
   if(!route.length)return;
@@ -904,20 +928,16 @@ $("editCurrentBtn").onclick=()=>{
   const r=remaining();
   if(r.length)openOrderEditor(r[0].id,"delivery");
 };
-$("singleNavBtn").onclick=()=>{const r=remaining();if(r.length)window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(r[0].code+", Ireland")}&travelmode=driving&dir_action=navigate`};
+$("singleNavBtn").onclick=()=>{const r=remaining();if(r.length)window.location.href=preferredNavigationUrl(r[0].code)};
 $("deliveredBtn").onclick=()=>{const r=remaining();if(!r.length)return;completed.push(r[0].id);save();void sendDriverActivity({deliveredDelta:1,...routeActivity()});renderDelivery()};
 $("undoBtn").onclick=()=>{if(!completed.length)return msg("deliveryMessage","Nothing to undo.","info");completed.pop();save();void sendDriverActivity({deliveredDelta:-1,...routeActivity()});renderDelivery()};
 $("editBtn").onclick=showSetup;
 if($("homeReturnBtn")){
-  $("homeReturnBtn").onclick=()=>{
-    window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("R51 K573, Ireland")}&travelmode=driving&dir_action=navigate`;
-  };
+  $("homeReturnBtn").onclick=()=>{window.location.href=preferredNavigationUrl("R51 K573")};
 }
 
 if($("returnNavBtn")){
-  $("returnNavBtn").onclick=()=>{
-    window.location.href=`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent("R51 K573, Ireland")}&travelmode=driving&dir_action=navigate`;
-  };
+  $("returnNavBtn").onclick=()=>{window.location.href=preferredNavigationUrl("R51 K573")};
 }
 
 if($("finishRunBtn")){
