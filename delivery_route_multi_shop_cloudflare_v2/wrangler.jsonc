@@ -23,6 +23,18 @@
     }
   ],
 
+  // D1 is used for live driver state and last-known driver locations.
+  // Create the database first, then either add the binding in the Cloudflare dashboard
+  // (binding name: ROUTEPILOT_DB) or uncomment/fill the block below.
+  // "d1_databases": [
+  //   {
+  //     "binding": "ROUTEPILOT_DB",
+  //     "database_name": "routepilot-db",
+  //     "database_id": "PASTE_YOUR_D1_DATABASE_ID_HERE",
+  //     "migrations_dir": "migrations"
+  //   }
+  // ],
+
   "assets": {
     "directory": "./builds",
     "binding": "ASSETS",

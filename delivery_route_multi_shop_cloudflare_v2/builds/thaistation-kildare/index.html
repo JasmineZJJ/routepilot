@@ -428,8 +428,26 @@ async function postDriverActivity(payload){
     return response.ok?response.json():null;
   }catch(e){return null}
 }
-let locationWatchId=null,lastLocationUpload=0,nativeLocationStarted=false;
+let locationWatchId=null,lastLocationUpload=0,lastUploadedLocation=null,nativeLocationStarted=false;
 function setLocationStatus(key){const el=$("locationStatus");if(el)el.textContent=t(key)}
+function locationDistanceMeters(a,b){
+  if(!a||!b)return Infinity;
+  const R=6371000,toRad=v=>v*Math.PI/180;
+  const dLat=toRad(b.latitude-a.latitude),dLon=toRad(b.longitude-a.longitude);
+  const lat1=toRad(a.latitude),lat2=toRad(b.latitude);
+  const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;
+  return 2*R*Math.asin(Math.min(1,Math.sqrt(h)));
+}
+function maybeUploadLocation(latitude,longitude,accuracy){
+  const now=Date.now(),point={latitude,longitude};
+  const elapsed=now-lastLocationUpload;
+  const moved=locationDistanceMeters(lastUploadedLocation,point);
+  // Moving driver: at most once/minute and only after ~100 m. Stationary driver: 5-minute heartbeat.
+  if(lastLocationUpload&&elapsed<60000)return;
+  if(lastLocationUpload&&moved<100&&elapsed<300000)return;
+  lastLocationUpload=now;lastUploadedLocation=point;
+  void sendDriverActivity({location:{latitude,longitude,accuracy:Number.isFinite(accuracy)?accuracy:null}});
+}
 function stopLocationSharing(){
   const nativePlugin=window.Capacitor?.Plugins?.BackgroundGeolocation;
   if(nativeLocationStarted&&nativePlugin){nativeLocationStarted=false;void nativePlugin.stop().catch(()=>{})}
@@ -457,8 +475,7 @@ async function startLocationSharing(){
         const latitude=Number(position?.latitude??position?.coords?.latitude),longitude=Number(position?.longitude??position?.coords?.longitude),accuracy=Number(position?.accuracy??position?.coords?.accuracy);
         if(!Number.isFinite(latitude)||!Number.isFinite(longitude))return;
         nativeLocationStarted=true;setLocationStatus("locationActiveNative");$("locationToggleBtn")?.classList.add("hidden");
-        const now=Date.now();if(now-lastLocationUpload<30000)return;lastLocationUpload=now;
-        void sendDriverActivity({location:{latitude,longitude,accuracy:Number.isFinite(accuracy)?accuracy:null}});
+        maybeUploadLocation(latitude,longitude,accuracy);
       });
       nativeLocationStarted=true;setLocationStatus("locationActiveNative");return;
     }catch(error){nativeLocationStarted=false;setLocationStatus("locationUnavailable");$("locationToggleBtn")?.classList.remove("hidden");}
@@ -467,8 +484,7 @@ async function startLocationSharing(){
   setLocationStatus("locationStarting");$("locationToggleBtn")?.classList.add("hidden");
   const onPosition=position=>{
     setLocationStatus("locationActive");$("locationToggleBtn")?.classList.add("hidden");
-    const now=Date.now();if(now-lastLocationUpload<30000)return;lastLocationUpload=now;
-    void sendDriverActivity({location:{latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:position.coords.accuracy}});
+    maybeUploadLocation(position.coords.latitude,position.coords.longitude,position.coords.accuracy);
   };
   const onError=error=>{
     if(error.code===1)setLocationStatus("locationDenied");else setLocationStatus("locationUnavailable");

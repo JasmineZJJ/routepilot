@@ -81,7 +81,25 @@ async function decryptCode(secret,value){
 
 function requireAuthStorage(env){
   if(!env.AUTH_KV)throw new Error("AUTH_KV_MISSING");
+  if(!env.ROUTEPILOT_DB)throw new Error("ROUTEPILOT_DB_MISSING");
   if(!env.AUTH_SIGNING_SECRET)throw new Error("AUTH_SIGNING_SECRET_MISSING");
+}
+
+function parseJsonArray(value){
+  if(!value)return [];
+  try{const parsed=JSON.parse(value);return Array.isArray(parsed)?parsed:[]}catch(e){return []}
+}
+
+function slotFromRow(row){
+  if(!row)return null;
+  return {
+    status:row.status,sessionHash:row.session_hash||null,driverName:row.driver_name||null,
+    deliveredCount:Number(row.delivered_count||0),remainingCount:Number(row.remaining_count||0),
+    remainingOrders:parseJsonArray(row.remaining_orders_json),orderAssignments:parseJsonArray(row.order_assignments_json),
+    location:row.latitude===null||row.latitude===undefined||row.longitude===null||row.longitude===undefined?null:{latitude:Number(row.latitude),longitude:Number(row.longitude),accuracy:row.accuracy===null||row.accuracy===undefined?null:Number(row.accuracy)},
+    locationUpdatedAt:row.location_updated_at===null||row.location_updated_at===undefined?null:Number(row.location_updated_at),
+    createdAt:Number(row.created_at||0),expiresAt:Number(row.expires_at||0)
+  };
 }
 
 function shopAccessRequired(shop){
@@ -99,15 +117,13 @@ async function readJsonKV(env,key){
 }
 
 async function getSlot(env,shopId,slot){
-  const item=await readJsonKV(env,`slot:${shopId}:${slot}`);
-  if(!item)return null;
-  if(Number(item.expiresAt)<=Date.now()){
-    await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);
-    if(item.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
-    if(item.sessionHash)await env.AUTH_KV.delete(`driver_session:${item.sessionHash}`);
+  const row=await env.ROUTEPILOT_DB.prepare(`SELECT * FROM driver_slots WHERE shop_id=? AND slot=?`).bind(shopId,slot).first();
+  if(!row)return null;
+  if(Number(row.expires_at)<=Date.now()){
+    await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=? AND slot=?`).bind(shopId,slot).run();
     return null;
   }
-  return item;
+  return slotFromRow(row);
 }
 
 async function verifyDriver(request,env,shopId){
@@ -199,14 +215,12 @@ async function handleDriverLogin(request,env){
   if(attempts>=20)return json({code:"TOO_MANY_ATTEMPTS"},429);
   await env.AUTH_KV.put(attemptKey,String(attempts+1),{expirationTtl:600});
 
-  const normalisedDriverName=driverName.toLowerCase().replace(/\s+/g," ");
-  for(let slot=1;slot<=maxDriverSlots(shop);slot++){
-    const existing=await getSlot(env,shopId,slot);
-    const existingName=String(existing?.driverName||"").trim().toLowerCase().replace(/\s+/g," ");
-    if(existing?.status==="active"&&existingName===normalisedDriverName){
-      return json({code:"DRIVER_NAME_IN_USE"},409);
-    }
-  }
+  const now=Date.now();
+  // Clear expired live rows in one D1 statement before checking availability.
+  await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=? AND expires_at<=?`).bind(shopId,now).run();
+
+  const duplicate=await env.ROUTEPILOT_DB.prepare(`SELECT slot FROM driver_slots WHERE shop_id=? AND status='active' AND lower(trim(driver_name))=lower(trim(?)) LIMIT 1`).bind(shopId,driverName).first();
+  if(duplicate)return json({code:"DRIVER_NAME_IN_USE"},409);
 
   const apiKey=apiKeyForShop(env,shopId);
   if(!apiKey)return json({code:"API_KEY_MISSING"},500);
@@ -215,25 +229,18 @@ async function handleDriverLogin(request,env){
   catch(e){console.error("Shop proximity check failed",shopId,e?.message||e);return json({code:"LOCATION_CHECK_FAILED"},502)}
   if(!Number.isFinite(distanceMeters)||distanceMeters>1000)return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
 
+  const usedRows=await env.ROUTEPILOT_DB.prepare(`SELECT slot FROM driver_slots WHERE shop_id=?`).bind(shopId).all();
+  const used=new Set((usedRows.results||[]).map(row=>Number(row.slot)));
   let slotNumber=null;
-  for(let slot=1;slot<=maxDriverSlots(shop);slot++){
-    const existing=await getSlot(env,shopId,slot);
-    if(existing?.status==="code"){
-      if(existing.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${existing.codeHash}`);
-      await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);
-      slotNumber=slot;break;
-    }
-    if(!existing){slotNumber=slot;break}
-  }
+  for(let slot=1;slot<=maxDriverSlots(shop);slot++){if(!used.has(slot)){slotNumber=slot;break}}
   if(slotNumber===null)return json({code:"NO_DRIVER_SLOTS"},409);
 
   const token=randomToken();
   const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
-  const now=Date.now();
   const expiresAt=now+DRIVER_SESSION_SECONDS*1000;
-  const session={shopId,slot:slotNumber,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],createdAt:now,expiresAt};
+  const session={shopId,slot:slotNumber,driverName,createdAt:now,expiresAt};
   await env.AUTH_KV.put(`driver_session:${tokenHash}`,JSON.stringify(session),{expirationTtl:DRIVER_SESSION_SECONDS});
-  await env.AUTH_KV.put(`slot:${shopId}:${slotNumber}`,JSON.stringify({status:"active",sessionHash:tokenHash,driverName,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],createdAt:now,expiresAt}),{expirationTtl:DRIVER_SESSION_SECONDS});
+  await env.ROUTEPILOT_DB.prepare(`INSERT INTO driver_slots (shop_id,slot,status,session_hash,driver_name,delivered_count,remaining_count,remaining_orders_json,order_assignments_json,latitude,longitude,accuracy,location_updated_at,created_at,expires_at) VALUES (?,?,?,?,?,0,0,'[]','[]',NULL,NULL,NULL,NULL,?,?)`).bind(shopId,slotNumber,"active",tokenHash,driverName,now,expiresAt).run();
   await env.AUTH_KV.delete(attemptKey);
   return jsonWithCookie({ok:true,shopId,slot:slotNumber,expiresAt},200,"rp_driver",token,DRIVER_SESSION_SECONDS);
 }
@@ -244,7 +251,7 @@ async function handleDriverLogout(request,env){
     const tokenHash=await hmacHex(env.AUTH_SIGNING_SECRET,`driver-session|${token}`);
     const session=await readJsonKV(env,`driver_session:${tokenHash}`);
     if(session){
-      await env.AUTH_KV.delete(`slot:${session.shopId}:${session.slot}`);
+      if(env.ROUTEPILOT_DB)await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=? AND slot=? AND session_hash=?`).bind(session.shopId,Number(session.slot),tokenHash).run();
       await env.AUTH_KV.delete(`driver_session:${tokenHash}`);
     }
   }
@@ -274,44 +281,33 @@ async function handleDriverActivity(request,env){
   if(payload.remainingOrders!==undefined){
     if(!Array.isArray(payload.remainingOrders)||payload.remainingOrders.length>100)return json({code:"INVALID_REMAINING_ORDERS"},400);
     const remainingOrders=[];
-    for(const raw of payload.remainingOrders){
-      const id=Number(raw?.id),code=normaliseEircode(raw?.code);
-      if(!Number.isFinite(id)||!code)return json({code:"INVALID_REMAINING_ORDERS"},400);
-      remainingOrders.push({id,code});
-    }
-    updated.remainingOrders=remainingOrders;updated.remainingCount=remainingOrders.length;
-    remainingOrdersForAssignment=remainingOrders;
+    for(const raw of payload.remainingOrders){const id=Number(raw?.id),code=normaliseEircode(raw?.code);if(!Number.isFinite(id)||!code)return json({code:"INVALID_REMAINING_ORDERS"},400);remainingOrders.push({id,code})}
+    updated.remainingOrders=remainingOrders;updated.remainingCount=remainingOrders.length;remainingOrdersForAssignment=remainingOrders;
   }
   if(payload.deliveredOrders!==undefined){
     if(!Array.isArray(payload.deliveredOrders)||payload.deliveredOrders.length>100)return json({code:"INVALID_DELIVERED_ORDERS"},400);
     const deliveredOrders=[];
-    for(const raw of payload.deliveredOrders){
-      const id=Number(raw?.id),code=normaliseEircode(raw?.code);
-      if(!Number.isFinite(id)||!code)return json({code:"INVALID_DELIVERED_ORDERS"},400);
-      deliveredOrders.push({id,code});
-    }
+    for(const raw of payload.deliveredOrders){const id=Number(raw?.id),code=normaliseEircode(raw?.code);if(!Number.isFinite(id)||!code)return json({code:"INVALID_DELIVERED_ORDERS"},400);deliveredOrders.push({id,code})}
     deliveredOrdersForAssignment=deliveredOrders;
   }
   if(remainingOrdersForAssignment!==null||deliveredOrdersForAssignment!==null){
     const assignments=Array.isArray(updated.orderAssignments)?updated.orderAssignments.slice(-300):[];
     const byKey=new Map(assignments.map(order=>[`${order.id}|${normaliseEircode(order.code)}`,order]));
     const now=Date.now();
-    for(const order of deliveredOrdersForAssignment||[]){
-      byKey.set(`${order.id}|${order.code}`,{...order,status:"delivered",updatedAt:now});
-    }
-    for(const order of remainingOrdersForAssignment||[]){
-      byKey.set(`${order.id}|${order.code}`,{...order,status:"pending",updatedAt:now});
-    }
+    for(const order of deliveredOrdersForAssignment||[])byKey.set(`${order.id}|${order.code}`,{...order,status:"delivered",updatedAt:now});
+    for(const order of remainingOrdersForAssignment||[])byKey.set(`${order.id}|${order.code}`,{...order,status:"pending",updatedAt:now});
     updated.orderAssignments=Array.from(byKey.values()).sort((a,b)=>Number(a.updatedAt||0)-Number(b.updatedAt||0)).slice(-300);
   }
   if(payload.location!==undefined){
     const latitude=Number(payload.location?.latitude),longitude=Number(payload.location?.longitude),accuracy=Number(payload.location?.accuracy);
     if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return json({code:"INVALID_LOCATION"},400);
-    updated.location={latitude,longitude,accuracy:Number.isFinite(accuracy)?Math.max(0,Math.round(accuracy)):null};
-    updated.locationUpdatedAt=Date.now();
+    updated.location={latitude,longitude,accuracy:Number.isFinite(accuracy)?Math.max(0,Math.round(accuracy)):null};updated.locationUpdatedAt=Date.now();
   }
-  const ttl=Math.max(60,Math.ceil((Number(session.expiresAt)-Date.now())/1000));
-  await env.AUTH_KV.put(`slot:${shopId}:${session.slot}`,JSON.stringify(updated),{expirationTtl:ttl});
+  const loc=updated.location;
+  await env.ROUTEPILOT_DB.prepare(`UPDATE driver_slots SET delivered_count=?,remaining_count=?,remaining_orders_json=?,order_assignments_json=?,latitude=?,longitude=?,accuracy=?,location_updated_at=? WHERE shop_id=? AND slot=? AND session_hash=?`).bind(
+    Number(updated.deliveredCount||0),Number(updated.remainingCount||0),JSON.stringify(updated.remainingOrders||[]),JSON.stringify(updated.orderAssignments||[]),
+    loc?Number(loc.latitude):null,loc?Number(loc.longitude):null,loc?.accuracy??null,updated.locationUpdatedAt||null,shopId,Number(session.slot),context.tokenHash
+  ).run();
   return json({ok:true,deliveredCount:Number(updated.deliveredCount||0),locationUpdatedAt:updated.locationUpdatedAt||null});
 }
 
@@ -336,52 +332,56 @@ async function handleManagerLogin(request,env){
 }
 
 async function managerStatus(env,shopId){
+  const now=Date.now();
+  await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=? AND expires_at<=?`).bind(shopId,now).run();
+  const result=await env.ROUTEPILOT_DB.prepare(`SELECT slot,status,driver_name,delivered_count,remaining_count,remaining_orders_json,order_assignments_json,created_at,expires_at FROM driver_slots WHERE shop_id=? ORDER BY slot`).bind(shopId).all();
+  const bySlot=new Map((result.results||[]).map(row=>[Number(row.slot),row]));
   const slots=[];
   for(let slot=1;slot<=maxDriverSlots(SHOPS[shopId]);slot++){
-    let item=await getSlot(env,shopId,slot);
-    if(item?.status==="code"){
-      if(item.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
-      await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);item=null;
-    }
-    slots.push(item?{slot,status:item.status,driverName:item.driverName||null,deliveredCount:Number(item.deliveredCount||0),remainingCount:Number(item.remainingCount||0),remainingOrders:Array.isArray(item.remainingOrders)?item.remainingOrders:[],orderAssignments:Array.isArray(item.orderAssignments)?item.orderAssignments:[],location:item.location||null,locationUpdatedAt:item.locationUpdatedAt||null,createdAt:item.createdAt||null,expiresAt:item.expiresAt}: {slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],location:null,locationUpdatedAt:null,createdAt:null,expiresAt:null});
+    const row=bySlot.get(slot);
+    slots.push(row?{slot,status:row.status,driverName:row.driver_name||null,deliveredCount:Number(row.delivered_count||0),remainingCount:Number(row.remaining_count||0),remainingOrders:parseJsonArray(row.remaining_orders_json),orderAssignments:parseJsonArray(row.order_assignments_json),createdAt:Number(row.created_at||0),expiresAt:Number(row.expires_at||0)}:{slot,status:"available",driverName:null,deliveredCount:0,remainingCount:0,remainingOrders:[],orderAssignments:[],createdAt:null,expiresAt:null});
   }
   return slots;
+}
+
+async function managerLocation(env,shopId,slotNumber){
+  const row=await env.ROUTEPILOT_DB.prepare(`SELECT status,latitude,longitude,accuracy,location_updated_at,expires_at FROM driver_slots WHERE shop_id=? AND slot=?`).bind(shopId,slotNumber).first();
+  if(!row||row.status!=="active"||Number(row.expires_at)<=Date.now())return null;
+  if(row.latitude===null||row.latitude===undefined||row.longitude===null||row.longitude===undefined)return {location:null,locationUpdatedAt:null};
+  return {location:{latitude:Number(row.latitude),longitude:Number(row.longitude),accuracy:row.accuracy===null||row.accuracy===undefined?null:Number(row.accuracy)},locationUpdatedAt:row.location_updated_at===null||row.location_updated_at===undefined?null:Number(row.location_updated_at)};
 }
 
 async function handleManagerApi(request,env,url){
   try{requireAuthStorage(env)}catch(e){return json({code:e.message},500)}
   let payload={};
-  if(request.method==="POST"){
-    try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
-  }
+  if(request.method==="POST"){try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}}
   const shopId=String(payload.shopId||url.searchParams.get("shopId")||"").trim();
   const shop=SHOPS[shopId];
   if(!shop)return json({code:"UNKNOWN_SHOP"},404);
   if(!await verifyManager(request,env,shopId))return json({code:"MANAGER_AUTH_REQUIRED"},401);
 
-  if(url.pathname==="/api/manager/status"){
-    return json({ok:true,shopId,shopName:shop.name,status:shop.status,accessMode:shop.accessMode||"protected",slots:await managerStatus(env,shopId)});
+  if(url.pathname==="/api/manager/status")return json({ok:true,shopId,shopName:shop.name,status:shop.status,accessMode:shop.accessMode||"protected",slots:await managerStatus(env,shopId)});
+  if(url.pathname==="/api/manager/location"){
+    const slotNumber=Number(url.searchParams.get("slot"));
+    if(!Number.isInteger(slotNumber)||slotNumber<1||slotNumber>maxDriverSlots(shop))return json({code:"INVALID_SLOT"},400);
+    const result=await managerLocation(env,shopId,slotNumber);
+    if(!result)return json({code:"DRIVER_NOT_ACTIVE"},404);
+    return json({ok:true,slot:slotNumber,...result});
   }
   if(url.pathname==="/api/manager/revoke"){
     const slotNumber=Number(payload.slot);
-    if(slotNumber<1 || slotNumber>maxDriverSlots(shop))return json({code:"INVALID_SLOT"},400);
-    const slot=await getSlot(env,shopId,slotNumber);
+    if(slotNumber<1||slotNumber>maxDriverSlots(shop))return json({code:"INVALID_SLOT"},400);
+    const row=await env.ROUTEPILOT_DB.prepare(`SELECT session_hash,created_at FROM driver_slots WHERE shop_id=? AND slot=?`).bind(shopId,slotNumber).first();
     const expectedCreatedAt=Number(payload.expectedCreatedAt);
-    if(!slot || !Number.isFinite(expectedCreatedAt) || Number(slot.createdAt)!==expectedCreatedAt){
-      return json({code:"SLOT_CHANGED"},409);
-    }
-    if(slot?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${slot.codeHash}`);
-    if(slot?.sessionHash)await env.AUTH_KV.delete(`driver_session:${slot.sessionHash}`);
-    await env.AUTH_KV.delete(`slot:${shopId}:${slotNumber}`);
+    if(!row||!Number.isFinite(expectedCreatedAt)||Number(row.created_at)!==expectedCreatedAt)return json({code:"SLOT_CHANGED"},409);
+    if(row.session_hash)await env.AUTH_KV.delete(`driver_session:${row.session_hash}`);
+    await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=? AND slot=?`).bind(shopId,slotNumber).run();
     return json({ok:true,slots:await managerStatus(env,shopId)});
   }
   if(url.pathname==="/api/manager/revoke-all"){
-    for(let slot=1;slot<=20;slot++){
-      const item=await getSlot(env,shopId,slot);
-      if(item?.codeHash)await env.AUTH_KV.delete(`driver_code:${shopId}:${item.codeHash}`);
-      if(item?.sessionHash)await env.AUTH_KV.delete(`driver_session:${item.sessionHash}`);
-      await env.AUTH_KV.delete(`slot:${shopId}:${slot}`);
-    }
+    const rows=await env.ROUTEPILOT_DB.prepare(`SELECT session_hash FROM driver_slots WHERE shop_id=?`).bind(shopId).all();
+    for(const row of rows.results||[]){if(row.session_hash)await env.AUTH_KV.delete(`driver_session:${row.session_hash}`)}
+    await env.ROUTEPILOT_DB.prepare(`DELETE FROM driver_slots WHERE shop_id=?`).bind(shopId).run();
     return json({ok:true,slots:await managerStatus(env,shopId)});
   }
   return json({code:"NOT_FOUND"},404);

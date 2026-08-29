@@ -54,3 +54,7 @@ Never commit real secrets to GitHub.
 6. The owner signs in and shares the shop Eircode or driver URL.
 
 Resetting a manager code invalidates older manager sessions on their next request.
+
+## D1 live driver state
+
+The current version uses Cloudflare D1 for live driver slot/order/location state and KV for authentication/config/cache. Before deployment, follow `D1_SETUP.md` and apply `migrations/0001_driver_slots.sql`. The required D1 binding name is `ROUTEPILOT_DB`.
