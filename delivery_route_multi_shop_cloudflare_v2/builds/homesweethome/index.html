@@ -787,7 +787,7 @@ async function searchAddressForEircode(){
   $("addressSearchResult").classList.add("hidden");
   msg("addressSearchMessage",currentLang()==="zh"?"正在搜索…":"Searching…","info");
   try{
-    const r=await fetch("/api/driver/find-eircode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_ID,address})});
+    const r=await fetch("/api/driver/find-eircode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,address})});
     const data=await r.json().catch(()=>({}));
     if(!r.ok){
       if(data.code==="EIRCODE_NOT_FOUND")msg("addressSearchMessage",t("eircodeNotFound"),"error");
