@@ -156,17 +156,17 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="card">
 <label class="label"><span data-i18n="deliveryEircode">DELIVERY EIRCODE</span></label>
 <input id="eircodeInput" class="input" maxlength="8" autocomplete="off" autocapitalize="characters" placeholder="{{SHOP_EIRCODE}}"/>
+<div class="eircode-official-link" style="margin-top:8px;"><a href="https://finder.eircode.ie/#/" target="_blank" rel="noopener noreferrer">DON'T HAVE THE EIRCODE? FIND EIRCODE</a></div>
+
 <div class="spacer8"></div>
 <button id="addBtn" class="btn-main">＋ <span data-i18n="addOrder">ADD ORDER</span></button>
-<details class="eircode-finder" id="eircodeFinder">
-  <summary data-i18n="findEircode">DON'T HAVE THE EIRCODE? FIND BY ADDRESS</summary>
+
   <div class="spacer8"></div>
   <input id="addressSearchInput" class="input" type="text" autocomplete="street-address" placeholder="Enter delivery address" data-i18n-placeholder="addressPlaceholder"/>
   <div class="spacer8"></div>
   <button id="addressSearchBtn" class="btn-light" type="button" data-i18n="searchAddress">SEARCH ADDRESS</button>
-  <div id="addressSearchMessage" class="message"></div>
-  <div id="addressSearchResult" class="finder-result hidden">
-    <div class="finder-address" id="foundAddress"></div>
+  
+  
     <div class="finder-code" id="foundEircode"></div>
     <div class="finder-actions">
       <button id="useFoundEircodeBtn" class="btn-ok" type="button" data-i18n="useEircode">USE EIRCODE</button>
@@ -787,7 +787,6 @@ async function searchAddressForEircode(){
   $("addressSearchResult").classList.add("hidden");
   msg("addressSearchMessage",currentLang()==="zh"?"正在搜索…":"Searching…","info");
   try{
-    const r=await fetch("/api/driver/find-eircode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({shopId:SHOP_SCOPE,address})});
     const data=await r.json().catch(()=>({}));
     if(!r.ok){
       if(data.code==="EIRCODE_NOT_FOUND")msg("addressSearchMessage",t("eircodeNotFound"),"error");
