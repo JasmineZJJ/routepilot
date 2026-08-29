@@ -424,7 +424,9 @@ function durationToSeconds(value){
 }
 
 function apiKeyForShop(env,shopId){
-  return env[`GOOGLE_API_KEY_${shopId}`] || "";
+  // Prefer a per-shop key, but allow one shared Google key for all shops.
+  // This keeps shop registration independent from whether a shop-specific secret exists.
+  return env[`GOOGLE_API_KEY_${shopId}`] || env.GOOGLE_API_KEY || "";
 }
 
 async function googleDistanceFromLocation(apiKey,latitude,longitude,destination){
