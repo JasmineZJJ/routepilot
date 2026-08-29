@@ -207,7 +207,7 @@ async function handleDriverLogin(request,env){
   if(!shopAccessRequired(shop))return json({ok:true,accessMode:"open"},200);
   if(!driverName)return json({code:"INVALID_DRIVER_NAME"},400);
   if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return json({code:"SHOP_LOCATION_REQUIRED"},400);
-  if(Number.isFinite(accuracy)&&accuracy>500)return json({code:"LOCATION_NOT_ACCURATE"},400);
+  if(Number.isFinite(accuracy)&&accuracy>750)return json({code:"LOCATION_NOT_ACCURATE"},400);
 
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   const attemptKey=`login_attempt:${shopId}:${ip}`;
@@ -227,7 +227,7 @@ async function handleDriverLogin(request,env){
   let distanceMeters;
   try{distanceMeters=await googleDistanceFromLocation(apiKey,latitude,longitude,shop.eircode)}
   catch(e){console.error("Shop proximity check failed",shopId,e?.message||e);return json({code:"LOCATION_CHECK_FAILED"},502)}
-  if(!Number.isFinite(distanceMeters)||distanceMeters>1000)return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
+  if(!Number.isFinite(distanceMeters)||distanceMeters>1000+(Number.isFinite(accuracy)?Math.max(0,Math.min(accuracy,750)):0))return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
 
   const usedRows=await env.ROUTEPILOT_DB.prepare(`SELECT slot FROM driver_slots WHERE shop_id=?`).bind(shopId).all();
   const used=new Set((usedRows.results||[]).map(row=>Number(row.slot)));
@@ -445,6 +445,28 @@ async function googleDistanceFromLocation(apiKey,latitude,longitude,destination)
   return distance;
 }
 
+async function handleFindEircode(request,env){
+  let payload;try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
+  const shopId=String(payload?.shopId||"").trim();
+  if(!SHOPS[shopId])return json({code:"UNKNOWN_SHOP"},404);
+  try{if(!await verifyDriver(request,env,shopId))return json({code:"DRIVER_AUTH_REQUIRED"},401)}catch(e){return json({code:e.message||"AUTH_CONFIGURATION_ERROR"},500)}
+  const address=String(payload?.address||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").slice(0,220);
+  if(address.length<5)return json({code:"INVALID_ADDRESS"},400);
+  const apiKey=apiKeyForShop(env,shopId);if(!apiKey)return json({code:"API_KEY_MISSING"},500);
+  const url=`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address+", Ireland")}&region=ie&language=en&key=${encodeURIComponent(apiKey)}`;
+  const response=await fetch(url);let data=null;try{data=await response.json()}catch(e){}
+  if(!response.ok||!["OK","ZERO_RESULTS"].includes(data?.status))return json({code:"ADDRESS_SEARCH_UNAVAILABLE",detail:data?.error_message||""},502);
+  for(const result of data?.results||[]){
+    const parts=Array.isArray(result.address_components)?result.address_components:[];
+    const country=parts.find(x=>x.types?.includes("country"));
+    if(String(country?.short_name||"").toUpperCase()!=="IE")continue;
+    const postal=parts.find(x=>x.types?.includes("postal_code"));
+    const eircode=normaliseEircode(postal?.long_name);
+    if(eircode)return json({ok:true,eircode,formattedAddress:result.formatted_address||address},200);
+  }
+  return json({code:"EIRCODE_NOT_FOUND"},404);
+}
+
 async function validateIrishEircode(apiKey,eircode,env){
   const cacheKey=`eircode_validation:${normaliseEircode(eircode).replace(/\s/g,"")}`;
   if(env.AUTH_KV){
@@ -620,7 +642,7 @@ async function handleResolveAppShop(request,env){
   if(match.shop.status!=="active")return json({code:"SHOP_INACTIVE"},403);
   const latitude=Number(payload?.location?.latitude),longitude=Number(payload?.location?.longitude),accuracy=Number(payload?.location?.accuracy);
   if(!Number.isFinite(latitude)||latitude < -90||latitude > 90||!Number.isFinite(longitude)||longitude < -180||longitude > 180)return json({code:"SHOP_LOCATION_REQUIRED"},400);
-  if(Number.isFinite(accuracy)&&accuracy>500)return json({code:"LOCATION_NOT_ACCURATE"},400);
+  if(Number.isFinite(accuracy)&&accuracy>750)return json({code:"LOCATION_NOT_ACCURATE"},400);
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
   const attemptKey=`shop_entry_attempt:${match.shopId}:${ip}`;
   const attempts=Number(await env.AUTH_KV.get(attemptKey)||0);
@@ -631,7 +653,7 @@ async function handleResolveAppShop(request,env){
   let distanceMeters;
   try{distanceMeters=await googleDistanceFromLocation(apiKey,latitude,longitude,match.shop.eircode)}
   catch(e){console.error("App shop proximity check failed",match.shopId,e?.message||e);return json({code:"LOCATION_CHECK_FAILED"},502)}
-  if(!Number.isFinite(distanceMeters)||distanceMeters>1000)return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
+  if(!Number.isFinite(distanceMeters)||distanceMeters>1000+(Number.isFinite(accuracy)?Math.max(0,Math.min(accuracy,750)):0))return json({code:"OUTSIDE_SHOP_AREA",distanceMeters:Math.round(distanceMeters||0)},403);
   await env.AUTH_KV.delete(attemptKey);
   return json({ok:true,shopName:match.shop.name,siteName:match.shop.siteName},200);
 }
@@ -731,6 +753,11 @@ export default {
     if(url.pathname==="/api/driver/logout"){
       if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleDriverLogout(request,env);
+    }
+
+    if(url.pathname==="/api/driver/find-eircode"){
+      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleFindEircode(request,env);
     }
 
     if(url.pathname==="/api/driver/activity"){
