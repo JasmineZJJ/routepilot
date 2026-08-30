@@ -447,27 +447,6 @@ async function googleDistanceFromLocation(apiKey,latitude,longitude,destination)
   return distance;
 }
 
-async function handleFindEircode(request,env){
-  let payload;try{payload=await request.json()}catch(e){return json({code:"INVALID_JSON"},400)}
-  const shopId=String(payload?.shopId||"").trim();
-  if(!SHOPS[shopId])return json({code:"UNKNOWN_SHOP"},404);
-  try{if(!await verifyDriver(request,env,shopId))return json({code:"DRIVER_AUTH_REQUIRED"},401)}catch(e){return json({code:e.message||"AUTH_CONFIGURATION_ERROR"},500)}
-  const address=String(payload?.address||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").slice(0,220);
-  if(address.length<5)return json({code:"INVALID_ADDRESS"},400);
-  const apiKey=apiKeyForShop(env,shopId);if(!apiKey)return json({code:"API_KEY_MISSING"},500);
-  const url=`https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(address+", Ireland")}&region=ie&language=en&key=${encodeURIComponent(apiKey)}`;
-  const response=await fetch(url);let data=null;try{data=await response.json()}catch(e){}
-  if(!response.ok||!["OK","ZERO_RESULTS"].includes(data?.status))return json({code:"ADDRESS_SEARCH_UNAVAILABLE",detail:data?.error_message||""},502);
-  for(const result of data?.results||[]){
-    const parts=Array.isArray(result.address_components)?result.address_components:[];
-    const country=parts.find(x=>x.types?.includes("country"));
-    if(String(country?.short_name||"").toUpperCase()!=="IE")continue;
-    const postal=parts.find(x=>x.types?.includes("postal_code"));
-    const eircode=normaliseEircode(postal?.long_name);
-    if(eircode)return json({ok:true,eircode,formattedAddress:result.formatted_address||address},200);
-  }
-  return json({code:"EIRCODE_NOT_FOUND"},404);
-}
 
 async function validateIrishEircode(apiKey,eircode,env){
   const cacheKey=`eircode_validation:${normaliseEircode(eircode).replace(/\s/g,"")}`;
@@ -755,11 +734,6 @@ export default {
     if(url.pathname==="/api/driver/logout"){
       if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleDriverLogout(request,env);
-    }
-
-    if(url.pathname==="/api/driver/find-eircode"){
-      if(request.method!=="POST")return json({code:"METHOD_NOT_ALLOWED"},405);
-      return handleFindEircode(request,env);
     }
 
     if(url.pathname==="/api/driver/activity"){
