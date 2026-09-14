@@ -469,8 +469,6 @@ let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
 let invalidOrderCodes=new Set();
-// Incremented whenever the waiting-order list changes so an older in-flight plan cannot overwrite the new state.
-let routePlanGeneration=0;
 const $=id=>document.getElementById(id);
 
 function save(){
@@ -587,25 +585,18 @@ function renderOrders(){
       const wasPriority=order.priority===true;
       orders.forEach(o=>o.priority=false);
       if(!wasPriority)order.priority=true;
-      routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;save();renderOrders();
+      route=[];completed=[];activeBatch=null;save();renderOrders();
       msg("inputMessage",wasPriority?t("priorityCleared"):t("prioritySet"),"info");
     };
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
       invalidOrderCodes.delete(norm(order.code));
-      // Deleting any waiting order invalidates the old plan, but must never mark the remaining orders as delivered.
-      routePlanGeneration++;
       route=[];
       completed=[];
-      routeStats=null;
       activeBatch=null;
       save();
       void sendDriverActivity(routeActivity());
-      // Explicitly keep the driver on the planning screen.
-      $("deliveryView")?.classList.add("hidden");
-      $("returnView")?.classList.add("hidden");
-      $("setupView")?.classList.remove("hidden");
       renderOrders();
     };
     $("orderList").appendChild(row);
@@ -744,10 +735,8 @@ $("saveEditOrderBtn").onclick=async()=>{
       msg("deliveryMessage",`ORDER #${order.id} was updated, but the remaining route could not be recalculated. Check this Eircode and try again.`,"error");
     }
   }else{
-    routePlanGeneration++;
     route=[];
     completed=[];
-    routeStats=null;
     activeBatch=null;
     save();
     void sendDriverActivity(routeActivity());
@@ -858,12 +847,12 @@ function addOrder(){
   if(!valid(f)){msg("inputMessage","Please enter a full 7-character Eircode.","error");return focusInput()}
   if(f===startPoint){msg("inputMessage","That is the current starting point.","error");return focusInput()}
   if(orders.some(o=>o.code===f)){msg("inputMessage","That Eircode is already in the list.","error");return focusInput()}
-  orders.push({id:getNextOrderId(),code:f,priority:false});invalidOrderCodes.delete(norm(f));routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
+  orders.push({id:getNextOrderId(),code:f,priority:false});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
 }
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
 $("addBtn").onclick=addOrder;
-$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
+$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];route=[];completed=[];activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
 
 
 async function resolveStartOrigin(){
@@ -878,8 +867,6 @@ async function plan(){
   startPoint="R51 K573";
   if(!orders.length)return msg("routeMessage","Add at least one order first.","error");
   invalidOrderCodes.clear();renderOrders();
-  const thisPlanGeneration=routePlanGeneration;
-  const plannedOrderIds=orders.map(o=>o.id);
 
   $("startBtn").disabled=true;
   $("startBtn").textContent=currentLang()==="zh"?"规划中…":"PLANNING…";
@@ -891,10 +878,6 @@ async function plan(){
     if(!status.secretConfigured) throw new Error("API_KEY_MISSING");
 
     const data=await requestBackendPlan(orders);
-    // If an order was added/deleted/changed while the request was running, ignore this stale result.
-    if(thisPlanGeneration!==routePlanGeneration || plannedOrderIds.length!==orders.length || plannedOrderIds.some((id,i)=>orders[i]?.id!==id)){
-      return;
-    }
     invalidOrderCodes.clear();
     const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
     route=data.route.map(item=>byId[String(item.id)] || item);
@@ -973,21 +956,15 @@ function renderDelivery(){
 
   const r=remaining();
   if(!r.length){
-    // A route can be invalidated when the driver removes/edits a waiting order.
-    // If orders still exist and are not actually completed, return to planning instead of falsely showing “Return to Shop”.
-    const stillWaiting=orders.filter(o=>!completed.includes(o.id));
-    if(stillWaiting.length){
-      routePlanGeneration++;
-      route=[];
-      completed=[];
-      routeStats=null;
-      activeBatch=null;
-      save();
+    // If the old route was cleared because waiting orders were edited/deleted,
+    // stay on the planning screen instead of treating an empty route as “all delivered”.
+    if(!route.length && orders.length){
       showSetup();
       msg("routeMessage",currentLang()==="zh"?"订单已更改，请重新规划路线。":"Orders changed. Please plan the route again.","info");
       return;
     }
-    showReturnToShop();return
+    showReturnToShop();
+    return;
   }
 
   $("nextCode").innerHTML=`ORDER #${r[0].id}<br><span style="font-size:30px">${r[0].code}</span>`;
@@ -1191,5 +1168,6 @@ $("driverLogoutBtn").onclick=async()=>{stopLocationSharing();try{await fetch("/a
 checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
 </script>
+
 </body>
 </html>
