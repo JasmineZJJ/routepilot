@@ -33,7 +33,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .route-list{margin:12px 0 0;padding:0;list-style:none}.route-list li{padding:11px 0;border-top:1px solid #eceef1;font-size:22px;font-weight:850}.route-list li:first-child{border-top:none}
 .history-item{padding:14px 0;border-top:1px solid #eceef1;cursor:pointer}.history-item:first-child{border-top:none}.history-item:active{opacity:.65}.history-date{font-size:14px;color:var(--muted);font-weight:800}.history-route{font-size:18px;font-weight:850;margin-top:3px;line-height:1.45}.history-detail-route{margin:10px 0 0;padding-left:24px}.history-detail-route li{font-size:20px;font-weight:850;padding:7px 0}.history-tap{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 8px 0}
-.support-widget{position:fixed;z-index:100;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center}.support-tab{width:44px;height:142px;min-height:0;padding:10px 8px;border:0;border-radius:14px 0 0 14px;background:#16803a;color:#fff;font-size:13px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl;transform:rotate(180deg);box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.support-panel{position:absolute;right:52px;top:50%;width:238px;transform:translate(12px,-50%);opacity:0;pointer-events:none;background:#fff;color:#111;border:1px solid #b9e5c8;border-radius:17px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.25);transition:opacity .18s ease,transform .18s ease}.support-widget.open .support-panel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}.support-panel-title{font-size:15px;font-weight:900;color:#137333}.support-panel-app{font-size:12px;color:#667085;margin:5px 0 10px}.support-phone{display:block;color:#111;text-decoration:none;font-size:18px;font-weight:900;white-space:nowrap;margin-bottom:10px}.support-copy{width:100%;min-height:38px;border:0;border-radius:10px;background:#e8f7ed;color:#176b37;font-size:12px;font-weight:900;cursor:pointer}.support-close{position:absolute;right:9px;top:8px;width:28px!important;min-height:28px!important;padding:0!important;border:0;background:transparent;color:#667085;font-size:20px;cursor:pointer}@media(max-width:600px){.support-widget{top:54%}.support-panel{right:50px;width:min(238px,calc(100vw - 66px))}.support-tab{width:42px;height:132px;font-size:12px}}
 
 
 .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));z-index:9999;overflow-y:auto}
@@ -333,7 +332,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 <button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
-<aside class="support-widget" aria-label="Live Support"><div class="support-panel"><button class="support-close" type="button" aria-label="Close">×</button><div class="support-panel-title">LIVE SUPPORT</div><div class="support-panel-app">WhatsApp</div><a class="support-phone" href="https://wa.me/353894783513" target="_blank" rel="noopener">+353 (089) 478 3513</a><button class="support-copy" type="button">COPY NUMBER</button></div><button class="support-tab" type="button" aria-expanded="false">LIVE SUPPORT</button></aside>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
   <div class="edit-box">
@@ -366,7 +364,7 @@ const UI_TEXT={
     deliveryOrder:"DELIVERY ORDER",fullRoute:"FULL ROUTE",openFullRoute:"OPEN FULL ROUTE IN GOOGLE MAPS",
     allDelivered:"✓ ALL DELIVERED",
     fullRouteHint:"Use Full Route only as an overview. For normal delivery, confirm each order above.",
-    undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",supportTitle:"WHATSAPP HUMAN SUPPORT",supportText:"For login, access-code or route issues, message this number on WhatsApp for direct assistance.",
+    undo:"↶ UNDO",editOrders:"EDIT ORDERS",savedLocal:"Saved locally in this browser.",
     homeReturn:"NAVIGATE BACK TO SHOP",homeReturnHint:"Use this anytime you need to navigate back to the shop.",returnTitle:"Return to Shop",returnSub:"All deliveries are complete. Navigate back to the shop.",
     returnTo:"RETURN TO",navigateBack:"NAVIGATE BACK TO SHOP",finishRun:"✓ FINISH RUN",
     finishHint:"Finish the run after you have started navigation or arrived back at the shop.",
@@ -388,7 +386,7 @@ const UI_TEXT={
     nextAfter:"再下一单",startLabel:"出发点",currentLocation:"当前位置",
     deliveryOrder:"配送顺序",fullRoute:"完整路线",openFullRoute:"在 Google Maps 打开完整路线",
     allDelivered:"✓ 全部送达",fullRouteHint:"完整路线仅用于查看。正常配送请按上方逐单确认。",
-    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",supportTitle:"WHATSAPP 人工客服",supportText:"如遇登录、店铺访问或路线问题，请通过 WhatsApp 向此号码发消息，由人工直接协助处理。",
+    undo:"↶ 撤销",editOrders:"修改订单",savedLocal:"数据仅保存在当前设备。",
     homeReturn:"导航回店",homeReturnHint:"需要回店时可以随时点击这里导航。",returnTitle:"返回店铺",returnSub:"所有订单已送达，现在可以导航回店。",
     returnTo:"返回",navigateBack:"导航回店",finishRun:"✓ 完成本次配送",
     finishHint:"开始回店导航或到店后，再结束本次配送。",
@@ -471,6 +469,8 @@ let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
 let invalidOrderCodes=new Set();
+// Incremented whenever the waiting-order list changes so an older in-flight plan cannot overwrite the new state.
+let routePlanGeneration=0;
 const $=id=>document.getElementById(id);
 
 function save(){
@@ -587,18 +587,25 @@ function renderOrders(){
       const wasPriority=order.priority===true;
       orders.forEach(o=>o.priority=false);
       if(!wasPriority)order.priority=true;
-      route=[];completed=[];activeBatch=null;save();renderOrders();
+      routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;save();renderOrders();
       msg("inputMessage",wasPriority?t("priorityCleared"):t("prioritySet"),"info");
     };
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
       invalidOrderCodes.delete(norm(order.code));
+      // Deleting any waiting order invalidates the old plan, but must never mark the remaining orders as delivered.
+      routePlanGeneration++;
       route=[];
       completed=[];
+      routeStats=null;
       activeBatch=null;
       save();
       void sendDriverActivity(routeActivity());
+      // Explicitly keep the driver on the planning screen.
+      $("deliveryView")?.classList.add("hidden");
+      $("returnView")?.classList.add("hidden");
+      $("setupView")?.classList.remove("hidden");
       renderOrders();
     };
     $("orderList").appendChild(row);
@@ -737,8 +744,10 @@ $("saveEditOrderBtn").onclick=async()=>{
       msg("deliveryMessage",`ORDER #${order.id} was updated, but the remaining route could not be recalculated. Check this Eircode and try again.`,"error");
     }
   }else{
+    routePlanGeneration++;
     route=[];
     completed=[];
+    routeStats=null;
     activeBatch=null;
     save();
     void sendDriverActivity(routeActivity());
@@ -849,12 +858,12 @@ function addOrder(){
   if(!valid(f)){msg("inputMessage","Please enter a full 7-character Eircode.","error");return focusInput()}
   if(f===startPoint){msg("inputMessage","That is the current starting point.","error");return focusInput()}
   if(orders.some(o=>o.code===f)){msg("inputMessage","That Eircode is already in the list.","error");return focusInput()}
-  orders.push({id:getNextOrderId(),code:f,priority:false});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
+  orders.push({id:getNextOrderId(),code:f,priority:false});invalidOrderCodes.delete(norm(f));routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
 }
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
 $("addBtn").onclick=addOrder;
-$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];route=[];completed=[];activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
+$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];routePlanGeneration++;route=[];completed=[];routeStats=null;activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
 
 
 async function resolveStartOrigin(){
@@ -869,6 +878,8 @@ async function plan(){
   startPoint="{{SHOP_EIRCODE}}";
   if(!orders.length)return msg("routeMessage","Add at least one order first.","error");
   invalidOrderCodes.clear();renderOrders();
+  const thisPlanGeneration=routePlanGeneration;
+  const plannedOrderIds=orders.map(o=>o.id);
 
   $("startBtn").disabled=true;
   $("startBtn").textContent=currentLang()==="zh"?"规划中…":"PLANNING…";
@@ -880,6 +891,10 @@ async function plan(){
     if(!status.secretConfigured) throw new Error("API_KEY_MISSING");
 
     const data=await requestBackendPlan(orders);
+    // If an order was added/deleted/changed while the request was running, ignore this stale result.
+    if(thisPlanGeneration!==routePlanGeneration || plannedOrderIds.length!==orders.length || plannedOrderIds.some((id,i)=>orders[i]?.id!==id)){
+      return;
+    }
     invalidOrderCodes.clear();
     const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
     route=data.route.map(item=>byId[String(item.id)] || item);
@@ -957,7 +972,23 @@ function renderDelivery(){
     : "Route saved";
 
   const r=remaining();
-  if(!r.length){showReturnToShop();return}
+  if(!r.length){
+    // A route can be invalidated when the driver removes/edits a waiting order.
+    // If orders still exist and are not actually completed, return to planning instead of falsely showing “Return to Shop”.
+    const stillWaiting=orders.filter(o=>!completed.includes(o.id));
+    if(stillWaiting.length){
+      routePlanGeneration++;
+      route=[];
+      completed=[];
+      routeStats=null;
+      activeBatch=null;
+      save();
+      showSetup();
+      msg("routeMessage",currentLang()==="zh"?"订单已更改，请重新规划路线。":"Orders changed. Please plan the route again.","info");
+      return;
+    }
+    showReturnToShop();return
+  }
 
   $("nextCode").innerHTML=`ORDER #${r[0].id}<br><span style="font-size:30px">${r[0].code}</span>`;
   $("remainingPill").textContent=`${r.length} ${r.length===1?"ORDER":"ORDERS"} LEFT`;
@@ -1159,20 +1190,6 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ACCESS_MO
 $("driverLogoutBtn").onclick=async()=>{stopLocationSharing();try{await fetch("/api/driver/logout",{method:"POST"})}finally{location.reload()}};
 checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
-</script>
-<script>
-(()=>{
-  const widget=document.querySelector(".support-widget");if(!widget)return;
-  const tab=widget.querySelector(".support-tab"),close=widget.querySelector(".support-close"),copy=widget.querySelector(".support-copy");
-  const setOpen=open=>{widget.classList.toggle("open",open);tab.setAttribute("aria-expanded",String(open))};
-  tab.addEventListener("click",()=>setOpen(!widget.classList.contains("open")));
-  close.addEventListener("click",()=>setOpen(false));
-  copy.addEventListener("click",async()=>{
-    const number="+353 (089) 478 3513";
-    try{await navigator.clipboard.writeText(number)}catch(e){const area=document.createElement("textarea");area.value=number;document.body.appendChild(area);area.select();document.execCommand("copy");area.remove()}
-    const original=copy.textContent;copy.textContent="COPIED";setTimeout(()=>copy.textContent=original,1500);
-  });
-})();
 </script>
 </body>
 </html>
