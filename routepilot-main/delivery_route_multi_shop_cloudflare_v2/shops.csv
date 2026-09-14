@@ -1,0 +1,4 @@
+shop_id,shop_name,eircode,site_name,status,access_mode,max_driver_slots
+TEST01,home,K78 FY01,homesweethome,active,protected,5
+S0001,Thai Station Sallins,W91 X6F7,thaistation-sallins,active,protected,5
+S0002,Thai Station Kildare,R51 K573,thaistation-kildare,active,protected,5

@@ -1,0 +1,40 @@
+{
+  "name": "routepilot",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-25",
+
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    }
+  },
+
+  "secrets": {
+    "required": [
+      "GOOGLE_API_KEY_S0001",
+      "AUTH_SIGNING_SECRET"
+    ]
+  },
+
+  "kv_namespaces": [
+    {
+      "binding": "AUTH_KV"
+    }
+  ],
+
+  "d1_databases": [
+    {
+      "binding": "ROUTEPILOT_DB",
+      "database_name": "routepilot-db",
+      "database_id": "dc6ea372-edf5-47cf-8f5a-b9d6c9ddfe25",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "assets": {
+    "directory": "./builds",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash"
+  }
+}

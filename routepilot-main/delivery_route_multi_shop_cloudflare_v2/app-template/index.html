@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Route Pilot Driver</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#111;background:#f4f6f8}body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}button,input{font:inherit}.wrap{width:min(620px,100%);margin:0 auto;padding:32px 18px 50px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:42px}.brand{font-size:13px;font-weight:900;letter-spacing:.19em}.lang{border:1px solid #d7dbe0;background:#fff;border-radius:999px;padding:8px 12px;font-size:12px;font-weight:900;color:#111}.eyebrow{font-size:12px;font-weight:900;letter-spacing:.17em;color:#687386;margin-bottom:10px}h1{font-size:42px;line-height:1.02;letter-spacing:-.045em;margin:0 0 12px}.subtitle{font-size:16px;line-height:1.55;color:#657086;margin:0 0 30px}.driver-mark{display:flex;align-items:center;gap:12px;background:#111;color:#fff;border-radius:20px;padding:18px 20px;margin-bottom:18px}.driver-icon{font-size:25px}.driver-title{font-size:16px;font-weight:950}.driver-text{font-size:12px;color:#cdd3db;margin-top:4px}.card{background:#fff;border:1px solid #dfe3e8;border-radius:22px;padding:20px;box-shadow:0 10px 30px rgba(16,24,40,.06)}label{display:block;font-size:12px;font-weight:900;letter-spacing:.08em;margin-bottom:9px}input{width:100%;height:56px;border:1.5px solid #d7dce3;border-radius:14px;padding:0 16px;font-size:18px;font-weight:800;text-transform:uppercase;outline:none;background:#fff}input:focus{border-color:#111}.continue{width:100%;min-height:56px;border:0;border-radius:14px;background:#168943;color:#fff;font-size:15px;font-weight:950;margin-top:12px;cursor:pointer}.continue:disabled{opacity:.55}.message{min-height:20px;margin-top:11px;font-size:13px;color:#b42318}.hint{font-size:12px;line-height:1.5;color:#7a8495;margin:14px 2px 0}.location-help{margin-top:16px;border-top:1px solid #e2e6eb;padding-top:4px}.location-help summary{display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;padding:13px 2px 9px;cursor:pointer;color:#168943;font-size:13px;font-weight:900}.location-help summary::-webkit-details-marker{display:none}.location-help summary::after{content:"+";display:grid;place-items:center;width:24px;height:24px;flex:0 0 24px;border-radius:50%;background:#eaf6ee;color:#168943;font-size:18px;line-height:1}.location-help[open] summary::after{content:"−"}.location-help-body{padding:2px 0 3px}.location-intro,.location-note{font-size:12px;line-height:1.5;color:#657086;margin:5px 2px 12px}.browser-help{border:1px solid #e0e4e9;border-radius:14px;padding:13px 14px;margin-top:10px;background:#f8f9fb}.browser-help h3{font-size:13px;margin:0 0 8px}.browser-help ol{margin:0;padding-left:20px}.browser-help li{font-size:12px;line-height:1.55;color:#414b5c;margin:5px 0}.location-note{margin:12px 2px 1px;color:#7a8495}.support{position:fixed;right:0;top:53%;transform:translateY(-50%);z-index:5}.support-tab{border:0;border-radius:14px 0 0 14px;background:#111;color:#fff;padding:14px 8px;font-size:10px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl}.support-panel{display:none;position:absolute;right:48px;top:50%;transform:translateY(-50%);width:230px;background:#111;color:#fff;border-radius:16px;padding:17px;box-shadow:0 16px 40px rgba(0,0,0,.24)}.support.open .support-panel{display:block}.support-title{font-size:12px;font-weight:900;letter-spacing:.08em}.phone{display:block;color:#fff;font-size:18px;font-weight:900;margin-top:10px;text-decoration:none}@media(max-width:430px){.wrap{padding:25px 14px 40px}.top{margin-bottom:34px}h1{font-size:36px}}
+.scan{width:100%;min-height:54px;border:1.5px solid #111;border-radius:14px;background:#fff;color:#111;font-size:15px;font-weight:950;margin-top:10px;cursor:pointer}.scan:disabled{opacity:.55}.or{text-align:center;color:#8992a1;font-size:11px;font-weight:900;margin:12px 0 0}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top"><div class="brand">ROUTE PILOT</div><button id="langBtn" class="lang" type="button">中文</button></header>
+  <div class="eyebrow" data-i18n="welcome">DRIVER APP</div>
+  <h1 data-i18n="title">Your delivery shift starts here.</h1>
+  <p class="subtitle" data-i18n="subtitle">Enter your shop Eircode to continue.</p>
+  <section class="driver-mark"><div class="driver-icon">↗</div><div><div class="driver-title" data-i18n="driver">DRIVER</div><div class="driver-text" data-i18n="driverText">Plan deliveries, navigate and update your progress.</div></div></section>
+  <section class="card">
+    <label for="shopCode" data-i18n="shopCode">SHOP EIRCODE</label>
+    <input id="shopCode" maxlength="8" autocomplete="postal-code" autocapitalize="characters" placeholder="E.G. A12 B3C4">
+    <button id="continueBtn" class="continue" type="button" data-i18n="continue">CONTINUE</button>
+    <div id="message" class="message" role="alert"></div>
+    <p class="hint" data-i18n="hint">If the Eircode belongs to an active Route Pilot shop, you will enter its driver page. On the next page, only your name is required.</p>
+    <details class="location-help">
+      <summary><span data-i18n="trouble">Trouble getting in?</span></summary>
+      <div class="location-help-body">
+        <p class="location-intro" data-i18n="locationIntro">Route Pilot needs your precise location to confirm you are near the shop.</p>
+        <section class="browser-help">
+          <h3>Safari</h3>
+          <ol>
+            <li data-i18n="safariStep1">Open iPhone Settings → Privacy &amp; Security → Location Services.</li>
+            <li data-i18n="safariStep2">Turn on Location Services, select Safari Websites, choose While Using the App and enable Precise Location.</li>
+            <li data-i18n="safariStep3">Return to Safari, reload this page and tap Allow when asked.</li>
+          </ol>
+        </section>
+        <section class="browser-help">
+          <h3>Chrome</h3>
+          <ol>
+            <li data-i18n="chromeStep1">Open iPhone Settings → Privacy &amp; Security → Location Services.</li>
+            <li data-i18n="chromeStep2">Select Chrome, choose While Using the App and enable Precise Location.</li>
+            <li data-i18n="chromeStep3">Return to Chrome, reload this page and tap Allow when asked.</li>
+          </ol>
+        </section>
+        <p class="location-note" data-i18n="locationNote">If you opened the link inside WhatsApp, open it in Safari or Chrome first.</p>
+      </div>
+    </details>
+  </section>
+</main>
+<aside id="support" class="support"><button id="supportTab" class="support-tab" type="button">LIVE SUPPORT</button><div class="support-panel"><div class="support-title">WHATSAPP LIVE SUPPORT</div><a class="phone" href="tel:+353894783513">+353 (089) 478 3513</a></div></aside>
+<script>
+const copy={
+  en:{welcome:"DRIVER APP",title:"Your delivery shift starts here.",subtitle:"Enter your shop Eircode to continue.",driver:"DRIVER",driverText:"Plan deliveries, navigate and update your progress.",shopCode:"SHOP EIRCODE",continue:"CONTINUE",hint:"Entry is allowed only within 1 km of an active Route Pilot shop. On the next page, only your name is required.",trouble:"Trouble getting in?",locationIntro:"Route Pilot needs your precise location to confirm you are near the shop.",safariStep1:"Open iPhone Settings → Privacy & Security → Location Services.",safariStep2:"Turn on Location Services, select Safari Websites, choose While Using the App and enable Precise Location.",safariStep3:"Return to Safari, reload this page and tap Allow when asked.",chromeStep1:"Open iPhone Settings → Privacy & Security → Location Services.",chromeStep2:"Select Chrome, choose While Using the App and enable Precise Location.",chromeStep3:"Return to Chrome, reload this page and tap Allow when asked.",locationNote:"If you opened the link inside WhatsApp, open it in Safari or Chrome first.",unknownOrOutside:"This Eircode is not registered, or you are not within 1 km of the shop.",inactive:"This shop is currently inactive.",connection:"Could not connect. Check your internet connection.",resuming:"RESTORING YOUR DELIVERY SHIFT…",locationRequired:"Allow precise location to confirm you are near the shop.",locationNotAccurate:"Your location is not accurate enough. Move near a window and try again.",outside:"This Eircode is not registered, or you are not within 1 km of the shop.",locationFailed:"The distance to the shop could not be verified. Try again shortly.",tooMany:"Too many attempts. Wait 10 minutes and try again.",configError:"This shop is registered, but its map service is not configured yet."},
+  zh:{welcome:"司机 APP",title:"开始本次送餐",subtitle:"输入店铺 Eircode 即可继续。",driver:"司机",driverText:"规划路线、导航并更新送餐进度。",shopCode:"店铺 EIRCODE",continue:"继续",hint:"只有在已启用店铺的 1km 范围内才能进入，下一页只需填写姓名。",trouble:"无法进入？",locationIntro:"Route Pilot 需要精确位置来确认你正在店铺附近。",safariStep1:"打开 iPhone 设置 → 隐私与安全性 → 定位服务。",safariStep2:"开启定位服务，选择 Safari 网站，设为使用 App 期间，并开启精确位置。",safariStep3:"返回 Safari，刷新本页面；系统询问时点击允许。",chromeStep1:"打开 iPhone 设置 → 隐私与安全性 → 定位服务。",chromeStep2:"选择 Chrome，设为使用 App 期间，并开启精确位置。",chromeStep3:"返回 Chrome，刷新本页面；系统询问时点击允许。",locationNote:"如果链接是在 WhatsApp 内打开的，请先选择使用 Safari 或 Chrome 打开。",unknownOrOutside:"这个 Eircode 未注册，或者你不在店铺 1km 范围内。",inactive:"这家店目前未启用。",connection:"无法连接，请检查网络。",resuming:"正在恢复本次配送…",locationRequired:"请允许精确定位，以确认你在店铺附近。",locationNotAccurate:"当前定位不够准确，请靠近窗边后重试。",outside:"这个 Eircode 未注册，或者你不在店铺 1km 范围内。",locationFailed:"暂时无法验证与店铺的距离，请稍后重试。",tooMany:"尝试次数过多，请等待10分钟后重试。",configError:"该店铺已注册，但地图服务尚未配置。"}
+};
+let lang=localStorage.getItem("rp_app_lang")==="zh"?"zh":"en";
+const $=id=>document.getElementById(id),t=key=>copy[lang][key]||key;
+function renderLanguage(){document.documentElement.lang=lang;document.querySelectorAll("[data-i18n]").forEach(el=>el.textContent=t(el.dataset.i18n));$("langBtn").textContent=lang==="en"?"中文":"EN"}
+$("langBtn").onclick=()=>{lang=lang==="en"?"zh":"en";localStorage.setItem("rp_app_lang",lang);renderLanguage()};
+$("shopCode").addEventListener("keydown",event=>{if(event.key==="Enter")$("continueBtn").click()});
+
+function getBestLoginLocation({timeoutMs=12000,targetAccuracy=100,maxAccuracy=750}={}){
+  return new Promise((resolve,reject)=>{
+    if(!navigator.geolocation)return reject(new Error("SHOP_LOCATION_REQUIRED"));
+    let best=null,watchId=null,finished=false;
+    const finish=(error)=>{
+      if(finished)return;finished=true;
+      if(watchId!==null)navigator.geolocation.clearWatch(watchId);
+      clearTimeout(timer);
+      if(best && Number.isFinite(best.accuracy) && best.accuracy<=maxAccuracy)return resolve(best);
+      reject(error||new Error("LOCATION_NOT_ACCURATE"));
+    };
+    const timer=setTimeout(()=>finish(new Error(best?"LOCATION_NOT_ACCURATE":"SHOP_LOCATION_REQUIRED")),timeoutMs);
+    watchId=navigator.geolocation.watchPosition(position=>{
+      const candidate={latitude:position.coords.latitude,longitude:position.coords.longitude,accuracy:Number(position.coords.accuracy)};
+      if(!Number.isFinite(candidate.latitude)||!Number.isFinite(candidate.longitude))return;
+      if(!best || (!Number.isFinite(best.accuracy)) || (Number.isFinite(candidate.accuracy)&&candidate.accuracy<best.accuracy))best=candidate;
+      if(Number.isFinite(candidate.accuracy)&&candidate.accuracy<=targetAccuracy)finish();
+    },error=>{
+      if(error && error.code===1)finish(new Error("SHOP_LOCATION_REQUIRED"));
+    },{enableHighAccuracy:true,maximumAge:0,timeout:timeoutMs});
+  });
+}
+
+$("continueBtn").onclick=async()=>{
+  const code=$("shopCode").value.trim();if(!code){$("shopCode").focus();return}
+  $("continueBtn").disabled=true;$("message").textContent="";
+  try{
+    if(!navigator.geolocation)throw new Error("SHOP_LOCATION_REQUIRED");
+    const deviceLocation=await getBestLoginLocation();
+    const response=await fetch("/api/app/resolve-shop",{method:"POST",headers:{"Content-Type":"application/json"},cache:"no-store",body:JSON.stringify({code,location:deviceLocation})});
+    const data=await response.json();
+    if(!response.ok){
+      const key=(data.code==="UNKNOWN_SHOP"||data.code==="OUTSIDE_SHOP_AREA")?"unknownOrOutside":data.code==="SHOP_INACTIVE"?"inactive":data.code==="LOCATION_NOT_ACCURATE"?"locationNotAccurate":data.code==="SHOP_LOCATION_REQUIRED"?"locationRequired":data.code==="LOCATION_CHECK_FAILED"?"locationFailed":data.code==="TOO_MANY_ATTEMPTS"?"tooMany":data.code==="API_KEY_MISSING"?"configError":"connection";
+      $("message").textContent=t(key);return
+    }
+    localStorage.setItem("rp_last_shop",data.siteName);
+    location.href=`/${data.siteName}/`;
+  }catch(error){$("message").textContent=t(error?.message==="SHOP_LOCATION_REQUIRED"?"locationRequired":error?.message==="LOCATION_NOT_ACCURATE"?"locationNotAccurate":"connection")}
+  finally{$("continueBtn").disabled=false}
+};
+$("supportTab").onclick=()=>$("support").classList.toggle("open");
+renderLanguage();
+async function resumeDriverShift(){
+  $("continueBtn").disabled=true;
+  $("message").textContent=t("resuming");
+  try{
+    const response=await fetch("/api/driver/current-session",{cache:"no-store"});
+    const data=await response.json();
+    if(response.ok&&data.authenticated&&data.siteName){location.replace(`/${data.siteName}/`);return}
+  }catch(error){}
+  $("message").textContent="";
+  $("continueBtn").disabled=false;
+}
+resumeDriverShift();
+</script>
+</body>
+</html>

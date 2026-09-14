@@ -1,0 +1,5 @@
+{
+  "name": "routepilot-worker",
+  "private": true,
+  "type": "module"
+}
