@@ -536,54 +536,152 @@ function buildPlanFromValhallaMatrix(shop,orders,matrix,usage){
   const n=orders.length;
   if(!Array.isArray(matrix)||matrix.length!==n+1)throw new Error("VALHALLA_BAD_MATRIX");
 
-  const remaining=orders.map((order,index)=>({order,matrixIndex:index+1}));
-  const sorted=[];
-  const legDetails=[];
-  let currentIndex=0;
-  let currentLabel=shop.eircode;
+  // Route Pilot's delivery goal is customer-first, not simply the shortest round trip.
+  // For normal restaurant batches (<= 8 drops), compare every possible order and score it by:
+  //   1) total customer arrival time (primary)
+  //   2) last customer's arrival time (secondary)
+  //   3) driver's full round-trip time (small tie-break / efficiency factor)
+  // This naturally keeps nearby customers early in most cases, while avoiding a greedy
+  // nearest-next choice that can create a poor overall delivery sequence.
+  // For unusually large batches, fall back to nearest-next to avoid factorial growth.
 
-  // Keep the V1 routing behaviour: nearest-next. Only the matrix provider changes.
-  while(remaining.length){
-    const row=matrix[currentIndex];
-    if(!Array.isArray(row))throw new Error("VALHALLA_BAD_MATRIX");
+  const cell=(fromIndex,toIndex)=>{
+    const row=matrix[fromIndex];
+    const c=Array.isArray(row)?row[toIndex]:null;
+    const seconds=Number(c?.time);
+    const distanceKm=Number(c?.distance);
+    if(!Number.isFinite(seconds)||!Number.isFinite(distanceKm))return null;
+    return {seconds,distanceKm};
+  };
 
-    let best=null;
-    for(const candidate of remaining){
-      const cell=row[candidate.matrixIndex];
-      const seconds=Number(cell?.time);
-      const distanceKm=Number(cell?.distance);
-      if(!Number.isFinite(seconds)||!Number.isFinite(distanceKm))continue;
-      if(!best||seconds<best.seconds)best={candidate,seconds,distanceKm};
+  const candidates=orders.map((order,index)=>({order,matrixIndex:index+1}));
+  // At most one order can be marked priority by the driver UI.
+  // A priority order is always delivered first; the remaining stops are then optimized normally.
+  const priorityCandidate=candidates.find(x=>x.order.priority===true) || null;
+  const normalCandidates=priorityCandidate ? candidates.filter(x=>x!==priorityCandidate) : candidates;
+
+  const evaluateSequence=(sequence)=>{
+    let currentIndex=0;
+    let elapsedSeconds=0;
+    let arrivalSumSeconds=0;
+    let maxArrivalSeconds=0;
+    let deliverySeconds=0;
+    let deliveryKm=0;
+    const legDetails=[];
+    let currentLabel=shop.eircode;
+
+    for(const stop of sequence){
+      const leg=cell(currentIndex,stop.matrixIndex);
+      if(!leg)return null;
+      elapsedSeconds+=leg.seconds;
+      deliverySeconds+=leg.seconds;
+      deliveryKm+=leg.distanceKm;
+      arrivalSumSeconds+=elapsedSeconds;
+      maxArrivalSeconds=Math.max(maxArrivalSeconds,elapsedSeconds);
+      legDetails.push({
+        from:currentLabel,
+        code:stop.order.code,
+        minutes:Math.max(1,Math.round(leg.seconds/60)),
+        distanceKm:Number(leg.distanceKm.toFixed(1)),
+        arrivalMinutes:Math.max(1,Math.round(elapsedSeconds/60))
+      });
+      currentIndex=stop.matrixIndex;
+      currentLabel=stop.order.code;
     }
 
-    if(!best)throw new Error("VALHALLA_ROUTE_MISSING");
-    const {candidate,seconds,distanceKm}=best;
-    sorted.push({id:candidate.order.id,code:candidate.order.code});
-    legDetails.push({
-      from:currentLabel,
-      code:candidate.order.code,
-      minutes:Math.max(1,Math.round(seconds/60)),
-      distanceKm:Number(distanceKm.toFixed(1))
-    });
+    const returnLeg=cell(currentIndex,0);
+    if(!returnLeg)return null;
+    const roundTripSeconds=deliverySeconds+returnLeg.seconds;
+    const roundTripKm=deliveryKm+returnLeg.distanceKm;
 
-    currentIndex=candidate.matrixIndex;
-    currentLabel=candidate.order.code;
-    remaining.splice(remaining.indexOf(candidate),1);
+    // Customer delivery times dominate. The last-drop and driver-efficiency terms are
+    // intentionally smaller so Route Pilot does not send a far order first just to save
+    // a few minutes of total driving.
+    const score = arrivalSumSeconds + (0.35*maxArrivalSeconds) + (0.05*roundTripSeconds);
+
+    return {
+      sequence,
+      score,
+      arrivalSumSeconds,
+      maxArrivalSeconds,
+      deliverySeconds,
+      deliveryKm,
+      returnSeconds:returnLeg.seconds,
+      returnKm:returnLeg.distanceKm,
+      roundTripSeconds,
+      roundTripKm,
+      legDetails
+    };
+  };
+
+  let best=null;
+
+  if(n<=8){
+    // If a stop is priority, lock it in position 1 and optimize every remaining permutation.
+    const pool=normalCandidates;
+    const used=new Array(pool.length).fill(false);
+    const seq=priorityCandidate ? [priorityCandidate] : [];
+    const targetLength=n;
+    const search=()=>{
+      if(seq.length===targetLength){
+        const evaluated=evaluateSequence(seq);
+        if(!evaluated)return;
+        if(!best||evaluated.score<best.score-0.001||(
+          Math.abs(evaluated.score-best.score)<=0.001&&evaluated.maxArrivalSeconds<best.maxArrivalSeconds
+        ))best=evaluated;
+        return;
+      }
+      for(let i=0;i<pool.length;i++){
+        if(used[i])continue;
+        used[i]=true;
+        seq.push(pool[i]);
+        search();
+        seq.pop();
+        used[i]=false;
+      }
+    };
+    search();
+  }else{
+    // Safety path for rare very large batches: priority first, then nearest-next.
+    const remaining=[...normalCandidates];
+    const seq=priorityCandidate ? [priorityCandidate] : [];
+    let currentIndex=priorityCandidate ? priorityCandidate.matrixIndex : 0;
+    while(remaining.length){
+      let bestIdx=-1;
+      let bestSeconds=Infinity;
+      for(let i=0;i<remaining.length;i++){
+        const leg=cell(currentIndex,remaining[i].matrixIndex);
+        if(leg&&leg.seconds<bestSeconds){bestSeconds=leg.seconds;bestIdx=i;}
+      }
+      if(bestIdx<0)throw new Error("VALHALLA_ROUTE_MISSING");
+      const [chosen]=remaining.splice(bestIdx,1);
+      seq.push(chosen);
+      currentIndex=chosen.matrixIndex;
+    }
+    best=evaluateSequence(seq);
   }
+
+  if(!best)throw new Error("VALHALLA_ROUTE_MISSING");
+
+  const sorted=best.sequence.map(stop=>({id:stop.order.id,code:stop.order.code}));
+  const avgDeliveryMinutes=n?Math.round((best.arrivalSumSeconds/n)/60):0;
 
   return {
     route:sorted,
     routeStats:{
-      deliveryMinutes:null,
-      returnMinutes:null,
-      roundTripMinutes:null,
-      avgDeliveryMinutes:null,
-      deliveryKm:null,
-      roundTripKm:null,
-      method:"Route Pilot nearest-next · Valhalla",
+      deliveryMinutes:Math.round(best.deliverySeconds/60),
+      returnMinutes:Math.round(best.returnSeconds/60),
+      roundTripMinutes:Math.round(best.roundTripSeconds/60),
+      avgDeliveryMinutes,
+      maxDeliveryMinutes:Math.round(best.maxArrivalSeconds/60),
+      deliveryKm:Number(best.deliveryKm.toFixed(1)),
+      roundTripKm:Number(best.roundTripKm.toFixed(1)),
+      method:n<=8?"Route Pilot delivery-time optimized · Valhalla":"Route Pilot nearest-next · Valhalla",
       engine:"valhalla",
+      optimization:priorityCandidate ? "priority_first_then_customer_delivery_time" : (n<=8?"customer_delivery_time":"nearest_next_large_batch"),
+      priorityOrderId:priorityCandidate?.order?.id ?? null,
       fallback:false,
-      legDetails,
+      legDetails:best.legDetails,
       apiElements:0,
       googleMatrixElements:0,
       googleMatrixRequests:0,
@@ -641,12 +739,34 @@ async function googleOneToMany(apiKey,origin,destinations,usage){
 }
 
 async function buildPlanGoogleFallback(shop,apiKey,orders,usage,fallbackReason){
+  const priorityOrder=orders.find(o=>o.priority===true) || null;
   const remaining=orders.map(o=>o.code);
   const orderByCode=Object.fromEntries(orders.map(o=>[o.code,o]));
   const sorted=[];
   const legDetails=[];
   let currentOrigin=shop.eircode;
   let currentLabel=shop.eircode;
+
+  // Honour the same priority-first promise even when Valhalla is unavailable.
+  if(priorityOrder){
+    const firstCandidates=await googleOneToMany(apiKey,currentOrigin,[priorityOrder.code],usage);
+    const first=firstCandidates[0];
+    if(!first||first.seconds==null||first.condition!=="ROUTE_EXISTS"){
+      const err=new Error("GOOGLE_ROUTE_MISSING");
+      err.badCodes=[priorityOrder.code];
+      throw err;
+    }
+    sorted.push({id:priorityOrder.id,code:priorityOrder.code});
+    legDetails.push({
+      from:currentLabel,
+      code:priorityOrder.code,
+      minutes:Math.max(1,Math.round(first.seconds/60)),
+      distanceKm:Number((first.distanceMeters/1000).toFixed(1))
+    });
+    currentOrigin=priorityOrder.code;
+    currentLabel=priorityOrder.code;
+    remaining.splice(remaining.indexOf(priorityOrder.code),1);
+  }
 
   while(remaining.length){
     const candidates=await googleOneToMany(apiKey,currentOrigin,remaining,usage);
@@ -680,8 +800,9 @@ async function buildPlanGoogleFallback(shop,apiKey,orders,usage,fallbackReason){
       avgDeliveryMinutes:null,
       deliveryKm:null,
       roundTripKm:null,
-      method:"Route Pilot nearest-next · Google fallback",
+      method:priorityOrder?"Route Pilot priority-first · Google fallback":"Route Pilot nearest-next · Google fallback",
       engine:"google",
+      priorityOrderId:priorityOrder?.id ?? null,
       fallback:true,
       fallbackReason,
       legDetails,
@@ -832,7 +953,7 @@ async function handlePlan(request,env){
     if(code===shop.eircode)return json({code:"SHOP_AS_ORDER",badCodes:[code]},400);
     if(seen.has(code))return json({code:"DUPLICATE_ORDER",badCodes:[code]},400);
     seen.add(code);
-    orders.push({id,code});
+    orders.push({id,code,priority:raw?.priority===true});
   }
 
   const apiKey=apiKeyForShop(env,shopId);

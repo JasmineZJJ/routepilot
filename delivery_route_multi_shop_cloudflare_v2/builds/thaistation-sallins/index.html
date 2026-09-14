@@ -44,7 +44,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .edit-actions{display:flex;gap:10px;margin-top:14px}
 .edit-actions button{flex:1}
 .order-actions{display:flex;gap:8px;align-items:center}
-.edit-mini{border:0;background:#eef2f6;border-radius:16px;padding:14px 16px;font-weight:900;font-size:15px}
+.edit-mini{border:0;background:#eef2f6;border-radius:16px;padding:14px 16px;font-weight:900;font-size:15px}.priority-mini{border:1px solid #d8dde5;background:#fff;border-radius:16px;padding:14px 12px;font-weight:900;font-size:13px;color:#4b5563}.priority-mini.active{background:#fff3cd;border-color:#f0c34e;color:#7a5700}.priority-badge{display:inline-block;margin-left:6px;padding:4px 7px;border-radius:999px;background:#fff3cd;color:#7a5700;font-size:11px;font-weight:950;vertical-align:middle}
 
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .location-card{padding:15px;border-color:#cdd9e5;background:#f7faff}.location-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.location-title{font-size:15px;font-weight:900}.location-status{font-size:13px;color:var(--muted);margin-top:4px}.location-toggle{width:auto;min-height:44px;border-radius:12px;padding:10px 14px;font-size:13px;background:#111;color:#fff;white-space:nowrap}@media(max-width:480px){.location-row{align-items:flex-start;flex-direction:column}.location-toggle{width:100%}}
@@ -82,6 +82,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   .order-code{font-size:24px}
   .order-actions{width:100%;justify-content:flex-end}
   .edit-mini{width:auto;min-height:44px;padding:10px 14px;font-size:14px}
+  .priority-mini{min-height:44px;padding:10px 12px;font-size:12px}
   .small-btn{width:48px;min-height:44px;font-size:24px}
   .next-code{font-size:38px;overflow-wrap:anywhere}
   .btn-row{grid-template-columns:1fr}
@@ -356,7 +357,7 @@ const UI_TEXT={
     deliveryEircode:"DELIVERY EIRCODE",addOrder:"ADD ORDER",findEircode:"DON\'T HAVE THE EIRCODE? FIND BY ADDRESS",addressPlaceholder:"Enter delivery address",searchAddress:"SEARCH ADDRESS",useEircode:"USE EIRCODE",copyEircode:"COPY",eircodeFound:"Eircode found.",eircodeNotFound:"No Eircode was found for that address. Add more address detail and try again.",addressSearchError:"Address search is temporarily unavailable.",copied:"Copied",
     orderHint:"Each Eircode gets a permanent order number automatically.",emptyOrders:"No orders added yet.",ordersWaiting:"ORDERS WAITING",
     quickCheck:"Quick check: Match each order number and Eircode with the food order before planning.",
-    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",confirmClearOrders:"Clear all waiting orders? This cannot be undone.",ordersCleared:"Waiting orders cleared.",invalidEircode:"Google Maps could not verify this exact Irish Eircode.",checkInvalidOrders:"Check the highlighted order(s), edit the Eircode, then plan again.",validationUnavailable:"Eircode verification is temporarily unavailable. Check that the Google Geocoding API is enabled.",edit:"EDIT",history:"HISTORY",
+    plan:"PLAN FASTEST DELIVERY",clearOrders:"CLEAR WAITING ORDERS",confirmClearOrders:"Clear all waiting orders? This cannot be undone.",ordersCleared:"Waiting orders cleared.",invalidEircode:"Google Maps could not verify this exact Irish Eircode.",checkInvalidOrders:"Check the highlighted order(s), edit the Eircode, then plan again.",validationUnavailable:"Eircode verification is temporarily unavailable. Check that the Google Geocoding API is enabled.",edit:"EDIT",priority:"PRIORITY",priorityActive:"PRIORITY ✓",prioritySet:"Priority delivery set. This order will be delivered first.",priorityCleared:"Priority delivery cleared.",history:"HISTORY",
     clearHistory:"CLEAR HISTORY",historyDetail:"HISTORY DETAIL",closeHistory:"CLOSE HISTORY",
     historyEmpty:"Today's completed runs will appear here automatically.",
     nextDelivery:"NEXT DELIVERY",deliverySub:"Deliver one order at a time to reduce mix-ups.",
@@ -379,7 +380,7 @@ const UI_TEXT={
     deliveryEircode:"配送 Eircode",addOrder:"添加订单",findEircode:"没有 Eircode？按地址查找",addressPlaceholder:"输入配送地址",searchAddress:"搜索地址",useEircode:"使用此 Eircode",copyEircode:"复制",eircodeFound:"已找到 Eircode。",eircodeNotFound:"没有找到该地址的 Eircode，请输入更完整的地址后重试。",addressSearchError:"暂时无法搜索地址。",copied:"已复制",
     orderHint:"每个 Eircode 会自动分配一个固定订单编号。",emptyOrders:"还没有添加订单。",ordersWaiting:"待配送订单",
     quickCheck:"规划前快速核对订单编号和餐单上的 Eircode。",
-    plan:"规划配送路线",clearOrders:"清空待送订单",confirmClearOrders:"确定清空全部待送订单吗？此操作无法撤销。",ordersCleared:"待送订单已清空。",invalidEircode:"Google Maps 无法验证这个准确的爱尔兰 Eircode。",checkInvalidOrders:"请修改标红订单的 Eircode，然后重新规划。",validationUnavailable:"暂时无法验证 Eircode，请检查 Google Geocoding API 是否已启用。",edit:"修改",history:"当天记录",
+    plan:"规划配送路线",clearOrders:"清空待送订单",confirmClearOrders:"确定清空全部待送订单吗？此操作无法撤销。",ordersCleared:"待送订单已清空。",invalidEircode:"Google Maps 无法验证这个准确的爱尔兰 Eircode。",checkInvalidOrders:"请修改标红订单的 Eircode，然后重新规划。",validationUnavailable:"暂时无法验证 Eircode，请检查 Google Geocoding API 是否已启用。",edit:"修改",priority:"优先配送",priorityActive:"优先 ✓",prioritySet:"已设为优先配送，这一单会先送。",priorityCleared:"已取消优先配送。",history:"当天记录",
     clearHistory:"清空记录",historyDetail:"配送记录详情",closeHistory:"关闭记录",
     historyEmpty:"今天完成的配送会显示在这里。",
     nextDelivery:"下一单",deliverySub:"一单一单确认，减少送错餐。",
@@ -462,7 +463,7 @@ const K_COMPLETED=deviceKey("eir_completed_v25");
 const K_START=deviceKey("eir_return_shop_v25");
 const K_HISTORY=deviceKey("eir_history_v25");
 const K_BATCH=deviceKey("eir_active_batch_v25");
-let orders=JSON.parse(localStorage.getItem(K_ORDERS)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
+let orders=JSON.parse(localStorage.getItem(K_ORDERS)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x,priority:false}:{...x,priority:x?.priority===true});
 let route=JSON.parse(localStorage.getItem(K_ROUTE)||"[]").map((x,i)=>typeof x==="string"?{id:i+1,code:x}:x);
 let completed=JSON.parse(localStorage.getItem(K_COMPLETED)||"[]");
 let startPoint="W91 X6F7";
@@ -576,11 +577,19 @@ function renderOrders(){
     row.className=`order${isInvalid?" invalid-order":""}`;
     row.dataset.orderId=String(order.id);
     row.innerHTML=`<div style="min-width:52px;font-size:26px;font-weight:1000">#${order.id}</div>
-      <div class="order-code">${order.code}</div>
+      <div class="order-code">${order.code}${order.priority?`<span class="priority-badge">${t("priorityActive")}</span>`:""}</div>
       <div class="order-actions">
+        <button class="priority-mini${order.priority?" active":""}" data-action="priority">${order.priority?t("priorityActive"):t("priority")}</button>
         <button class="edit-mini" data-action="edit">${t("edit")}</button>
         <button class="small-btn" data-action="delete">×</button>
       </div>${isInvalid?`<div class="invalid-order-note">${t("invalidEircode")}</div>`:""}`;
+    row.querySelector('[data-action="priority"]').onclick=()=>{
+      const wasPriority=order.priority===true;
+      orders.forEach(o=>o.priority=false);
+      if(!wasPriority)order.priority=true;
+      route=[];completed=[];activeBatch=null;save();renderOrders();
+      msg("inputMessage",wasPriority?t("priorityCleared"):t("prioritySet"),"info");
+    };
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
@@ -650,7 +659,7 @@ async function requestBackendPlan(orderList){
     cache:"no-store",
     body:JSON.stringify({
       shopId:"S0001",
-      orders:orderList.map(o=>({id:o.id,code:o.code}))
+      orders:orderList.map(o=>({id:o.id,code:o.code,priority:o.priority===true}))
     })
   });
 
@@ -840,7 +849,7 @@ function addOrder(){
   if(!valid(f)){msg("inputMessage","Please enter a full 7-character Eircode.","error");return focusInput()}
   if(f===startPoint){msg("inputMessage","That is the current starting point.","error");return focusInput()}
   if(orders.some(o=>o.code===f)){msg("inputMessage","That Eircode is already in the list.","error");return focusInput()}
-  orders.push({id:getNextOrderId(),code:f});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
+  orders.push({id:getNextOrderId(),code:f,priority:false});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
 }
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
