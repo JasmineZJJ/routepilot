@@ -511,7 +511,7 @@ async function valhallaMatrix(points,env,usage){
     targets:points.map(p=>({lat:p.lat,lon:p.lon})),
     costing:"auto",
     units:"kilometers",
-    verbose:false
+    verbose:true
   };
 
   let response;
