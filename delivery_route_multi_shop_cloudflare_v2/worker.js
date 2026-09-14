@@ -505,7 +505,6 @@ async function fetchWithTimeout(url,options={},timeoutMs=4500){
 }
 
 async function valhallaMatrix(points,env,usage){
-  usage.valhallaRequests += 1;
   const body={
     sources:points.map(p=>({lat:p.lat,lon:p.lon})),
     targets:points.map(p=>({lat:p.lat,lon:p.lon})),
@@ -514,22 +513,38 @@ async function valhallaMatrix(points,env,usage){
     verbose:true
   };
 
-  let response;
-  try{
-    response=await fetchWithTimeout(`${valhallaBaseUrl(env)}/sources_to_targets`,{
-      method:"POST",
-      headers:{"Content-Type":"application/json","X-Client-Id":"routepilot"},
-      body:JSON.stringify(body)
-    },4500);
-  }catch(e){
-    throw Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:e?.name==="AbortError"?"timeout":String(e?.message||e)});
+  const url=`${valhallaBaseUrl(env)}/sources_to_targets`;
+  const retryableStatuses=new Set([429,502,503,504]);
+  let lastDetail="unknown";
+
+  // Public Valhalla demo servers can occasionally return a transient 502/503.
+  // Retry once before falling back to Google so a brief upstream hiccup does not
+  // immediately consume Google Matrix elements.
+  for(let attempt=1;attempt<=2;attempt++){
+    usage.valhallaRequests += 1;
+    let response;
+    try{
+      response=await fetchWithTimeout(url,{
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Client-Id":"routepilot"},
+        body:JSON.stringify(body)
+      },4500);
+    }catch(e){
+      lastDetail=e?.name==="AbortError"?"timeout":String(e?.message||e);
+      if(attempt<2)continue;
+      throw Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:lastDetail});
+    }
+
+    let data=null;
+    try{data=await response.json()}catch(e){}
+    if(response.ok&&Array.isArray(data?.sources_to_targets))return data.sources_to_targets;
+
+    lastDetail=`HTTP ${response.status}`;
+    if(attempt<2&&retryableStatuses.has(response.status))continue;
+    throw Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:lastDetail});
   }
 
-  let data=null;try{data=await response.json()}catch(e){}
-  if(!response.ok||!Array.isArray(data?.sources_to_targets)){
-    throw Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:`HTTP ${response.status}`});
-  }
-  return data.sources_to_targets;
+  throw Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:lastDetail});
 }
 
 function buildPlanFromValhallaMatrix(shop,orders,matrix,usage){
@@ -841,16 +856,20 @@ async function buildPlan(shop,apiKey,orders,env,usage){
 async function recordRoutingUsage(env,shopId,orderCount,usage,result){
   if(!env.ROUTEPILOT_DB)return;
   try{
+    const now=new Date();
+    const createdAt=now.toISOString();
+    const usageDay=createdAt.slice(0,10);
     await env.ROUTEPILOT_DB.prepare(`
       INSERT INTO routing_usage
-      (created_at,shop_id,order_count,engine,fallback,geocoding_requests,geocoding_cache_hits,valhalla_requests,google_matrix_requests,google_matrix_elements)
-      VALUES (?,?,?,?,?,?,?,?,?,?)
+      (created_at,usage_day,shop_id,order_count,engine,fallback,fallback_reason,geocoding_requests,geocoding_cache_hits,valhalla_requests,google_matrix_requests,google_matrix_elements,success)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     `).bind(
-      Date.now(),shopId,orderCount,
+      createdAt,usageDay,shopId,orderCount,
       result?.routeStats?.engine||"unknown",
       result?.routeStats?.fallback?1:0,
+      result?.routeStats?.fallbackReason||null,
       usage.geocodingRequests,usage.geocodingCacheHits,usage.valhallaRequests,
-      usage.googleMatrixRequests,usage.googleMatrixElements
+      usage.googleMatrixRequests,usage.googleMatrixElements,1
     ).run();
   }catch(e){console.error("Routing usage write failed",e?.message||e)}
 }
@@ -994,10 +1013,10 @@ async function handleRoutingUsage(request,env){
         SUM(google_matrix_requests) AS google_matrix_requests,
         SUM(google_matrix_elements) AS google_matrix_elements
       FROM routing_usage
-      WHERE created_at >= ?
+      WHERE usage_day >= ?
       GROUP BY shop_id
       ORDER BY shop_id
-    `).bind(Date.now()-days*24*60*60*1000).all();
+    `).bind(new Date(Date.now()-(days-1)*24*60*60*1000).toISOString().slice(0,10)).all();
     return json({days,shops:result.results||[]});
   }catch(e){return json({code:"ROUTING_USAGE_UNAVAILABLE",detail:e?.message||""},500)}
 }
