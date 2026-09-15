@@ -470,6 +470,8 @@ let history=JSON.parse(localStorage.getItem(K_HISTORY)||"[]");
 let activeBatch=JSON.parse(localStorage.getItem(K_BATCH)||"null");
 let routeStats=activeBatch?.routeStats||null;
 let invalidOrderCodes=new Set();
+let ordersVersion=0;
+const bumpOrdersVersion=()=>{ordersVersion+=1;return ordersVersion};
 const $=id=>document.getElementById(id);
 
 function save(){
@@ -588,6 +590,7 @@ function renderOrders(){
       const turnOn=!Boolean(order.priority);
       orders.forEach(o=>o.priority=false);
       if(turnOn)order.priority=true;
+      bumpOrdersVersion();
       route=[];
       completed=[];
       activeBatch=null;
@@ -597,6 +600,7 @@ function renderOrders(){
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
+      bumpOrdersVersion();
       invalidOrderCodes.delete(norm(order.code));
       route=[];
       completed=[];
@@ -687,8 +691,10 @@ async function requestBackendPlan(orderList){
 async function replanRemainingAfterEdit(){
   const left=remaining();
   if(!left.length){renderDelivery();return}
+  const replanOrdersVersion=ordersVersion;
 
   const data=await requestBackendPlan(left);
+  if(replanOrdersVersion!==ordersVersion)return;
   const doneOrders=route.filter(o=>completed.includes(o.id));
   const byId=Object.fromEntries(left.map(o=>[String(o.id),o]));
   const planned=data.route.map(item=>byId[String(item.id)] || item);
@@ -721,6 +727,7 @@ $("saveEditOrderBtn").onclick=async()=>{
   const oldCode=order.code;
   const savedContext=editingContext;
   order.code=code;
+  if(oldCode!==code)bumpOrdersVersion();
   invalidOrderCodes.delete(norm(oldCode));
 
   // Keep the same permanent order number everywhere.
@@ -854,12 +861,12 @@ function addOrder(){
   if(!valid(f)){msg("inputMessage","Please enter a full 7-character Eircode.","error");return focusInput()}
   if(f===startPoint){msg("inputMessage","That is the current starting point.","error");return focusInput()}
   if(orders.some(o=>o.code===f)){msg("inputMessage","That Eircode is already in the list.","error");return focusInput()}
-  orders.push({id:getNextOrderId(),code:f});invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
+  orders.push({id:getNextOrderId(),code:f});bumpOrdersVersion();invalidOrderCodes.delete(norm(f));route=[];completed=[];activeBatch=null;$("eircodeInput").value="";save();renderOrders();focusInput();
 }
 $("eircodeInput").addEventListener("input",e=>e.target.value=norm(e.target.value));
 $("eircodeInput").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();addOrder()}});
 $("addBtn").onclick=addOrder;
-$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];route=[];completed=[];activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
+$("clearBtn").onclick=()=>{if(!confirm(t("confirmClearOrders")))return;orders=[];bumpOrdersVersion();route=[];completed=[];activeBatch=null;invalidOrderCodes.clear();save();renderOrders();void sendDriverActivity(routeActivity());msg("routeMessage",t("ordersCleared"),"info")};
 
 
 async function resolveStartOrigin(){
@@ -873,6 +880,7 @@ async function resolveStartOrigin(){
 async function plan(){
   startPoint="{{SHOP_EIRCODE}}";
   if(!orders.length)return msg("routeMessage","Add at least one order first.","error");
+  const planOrdersVersion=ordersVersion;
   invalidOrderCodes.clear();renderOrders();
 
   $("startBtn").disabled=true;
@@ -885,6 +893,10 @@ async function plan(){
     if(!status.secretConfigured) throw new Error("API_KEY_MISSING");
 
     const data=await requestBackendPlan(orders);
+    if(planOrdersVersion!==ordersVersion){
+      msg("routeMessage","Orders changed while planning. Please plan again.","info");
+      return;
+    }
     invalidOrderCodes.clear();
     const byId=Object.fromEntries(orders.map(o=>[String(o.id),o]));
     route=data.route.map(item=>byId[String(item.id)] || item);
@@ -1074,6 +1086,7 @@ function finishRun(){
   }
 
   orders=[];
+  bumpOrdersVersion();
   route=[];
   completed=[];
   routeStats=null;

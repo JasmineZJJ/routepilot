@@ -85,14 +85,21 @@ function requireAuthStorage(env){
   if(!env.AUTH_SIGNING_SECRET)throw new Error("AUTH_SIGNING_SECRET_MISSING");
 }
 
-async function recordGoogleUsage(env,shopId,orderCount,elements){
+async function recordRoutingUsage(env,shopId,orderCount,usage,result,success=true,errorReason=null){
   if(!env.ROUTEPILOT_DB)return;
   const now=new Date();
   const createdAt=now.toISOString();
   const usageDay=createdAt.slice(0,10);
+  const stats=result?.routeStats||{};
+  const fallbackReason=stats.fallbackReason||errorReason||null;
   try{
     await env.ROUTEPILOT_DB.prepare(`INSERT INTO routing_usage (created_at,usage_day,shop_id,order_count,engine,fallback,fallback_reason,geocoding_requests,geocoding_cache_hits,valhalla_requests,google_matrix_requests,google_matrix_elements,success) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
-      .bind(createdAt,usageDay,shopId,Number(orderCount||0),"google",0,null,0,0,0,Number(orderCount||0),Number(elements||0),1).run();
+      .bind(
+        createdAt,usageDay,shopId,Number(orderCount||0),String(stats.engine||((usage.googleMatrixRequests||0)>0?"google":"unknown")),
+        stats.fallback?1:0,fallbackReason,
+        Number(usage.geocodingRequests||0),Number(usage.geocodingCacheHits||0),Number(usage.valhallaRequests||0),
+        Number(usage.googleMatrixRequests||0),Number(usage.googleMatrixElements||0),success?1:0
+      ).run();
   }catch(e){
     console.error("Routing usage write failed",e?.message||e);
   }
@@ -118,7 +125,7 @@ async function handleAdminGoogleUsage(env){
         COALESCE(SUM(google_matrix_elements),0) AS all_elements,
         COALESCE(SUM(CASE WHEN usage_day>=? THEN 1 ELSE 0 END),0) AS d30_plans,
         COALESCE(COUNT(*),0) AS all_plans
-      FROM routing_usage WHERE success=1
+      FROM routing_usage
     `).bind(today,day7,day30,day30).first();
 
     const byShopResult=await env.ROUTEPILOT_DB.prepare(`
@@ -128,7 +135,7 @@ async function handleAdminGoogleUsage(env){
         COALESCE(SUM(CASE WHEN usage_day>=? THEN google_matrix_elements ELSE 0 END),0) AS d30_elements,
         COALESCE(SUM(google_matrix_elements),0) AS all_elements,
         COALESCE(SUM(CASE WHEN usage_day>=? THEN 1 ELSE 0 END),0) AS d30_plans
-      FROM routing_usage WHERE success=1
+      FROM routing_usage
       GROUP BY shop_id ORDER BY d30_elements DESC, shop_id ASC
     `).bind(today,day7,day30,day30).all();
 
@@ -552,140 +559,240 @@ async function invalidIrishEircodes(apiKey,orders,env){
   return checks.filter(item=>!item.valid).map(item=>item.code);
 }
 
-async function googleOneToMany(apiKey,origin,destinations){
+async function geocodeIrishEircode(apiKey,eircode,env,usage){
+  const normalized=normaliseEircode(eircode);
+  const cacheKey=`eircode_geocode_v2:${normalized.replace(/\s/g,"")}`;
+
+  // Cloudflare Worker process memory is not persistent. AUTH_KV gives us a real
+  // 30-day TTL cache: after 30 days Cloudflare expires the saved coordinates.
+  if(env.AUTH_KV){
+    const cached=await env.AUTH_KV.get(cacheKey,"json");
+    if(cached && cached.valid && Number.isFinite(Number(cached.lat)) && Number.isFinite(Number(cached.lon))){
+      usage.geocodingCacheHits += 1;
+      return {valid:true,lat:Number(cached.lat),lon:Number(cached.lon)};
+    }
+    if(cached && cached.valid===false){
+      usage.geocodingCacheHits += 1;
+      return {valid:false};
+    }
+  }
+
+  usage.geocodingRequests += 1;
+  const components=`postal_code:${normalized}|country:IE`;
+  const url=`https://maps.googleapis.com/maps/api/geocode/json?components=${encodeURIComponent(components)}&language=en&region=ie&key=${encodeURIComponent(apiKey)}`;
+  const response=await fetch(url);
+  let data=null;try{data=await response.json()}catch(e){}
+
+  if(!response.ok||!["OK","ZERO_RESULTS"].includes(data?.status)){
+    throw Object.assign(new Error("EIRCODE_VALIDATION_UNAVAILABLE"),{detail:data?.error_message||`Google Geocoding status ${data?.status||response.status}`});
+  }
+
+  let result={valid:false};
+  for(const candidate of (data.results||[])){
+    if(candidate.partial_match)continue;
+    const parts=Array.isArray(candidate.address_components)?candidate.address_components:[];
+    const postal=parts.find(part=>part.types?.includes("postal_code"));
+    const country=parts.find(part=>part.types?.includes("country"));
+    if(normaliseEircode(postal?.long_name)!==normalized||String(country?.short_name||"").toUpperCase()!=="IE")continue;
+    const lat=Number(candidate?.geometry?.location?.lat);
+    const lon=Number(candidate?.geometry?.location?.lng);
+    if(Number.isFinite(lat)&&Number.isFinite(lon)){
+      result={valid:true,lat,lon};
+      break;
+    }
+  }
+
+  if(env.AUTH_KV){
+    await env.AUTH_KV.put(cacheKey,JSON.stringify(result),{expirationTtl:30*24*60*60});
+  }
+  return result;
+}
+
+function valhallaBaseUrl(env){
+  return String(env.VALHALLA_BASE_URL||"https://valhalla1.openstreetmap.de").replace(/\/$/,"");
+}
+
+async function fetchWithTimeout(url,options={},timeoutMs=8000){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),timeoutMs);
+  try{return await fetch(url,{...options,signal:controller.signal});}
+  finally{clearTimeout(timer);}
+}
+
+async function valhallaMatrix(points,env,usage){
+  const body={
+    sources:points.map(p=>({lat:p.lat,lon:p.lon})),
+    targets:points.map(p=>({lat:p.lat,lon:p.lon})),
+    costing:"auto",
+    units:"kilometers",
+    verbose:true
+  };
+
+  let lastError=null;
+  for(let attempt=0;attempt<2;attempt++){
+    usage.valhallaRequests += 1;
+    try{
+      const response=await fetchWithTimeout(`${valhallaBaseUrl(env)}/sources_to_targets`,{
+        method:"POST",
+        headers:{"Content-Type":"application/json","X-Client-Id":"routepilot"},
+        body:JSON.stringify(body)
+      },8000);
+      let data=null;try{data=await response.json()}catch(e){}
+      if(response.ok && Array.isArray(data?.sources_to_targets))return data.sources_to_targets;
+      lastError=Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:`HTTP ${response.status}`});
+      if(![429,502,503,504].includes(response.status))break;
+    }catch(e){
+      lastError=Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:e?.name==="AbortError"?"timeout":String(e?.message||e)});
+    }
+  }
+  throw lastError||Object.assign(new Error("VALHALLA_UNAVAILABLE"),{detail:"unknown"});
+}
+
+function buildPlanFromValhallaMatrix(shop,orders,matrix,usage){
+  const n=orders.length;
+  if(!Array.isArray(matrix)||matrix.length!==n+1)throw new Error("VALHALLA_BAD_MATRIX");
+  const cell=(fromIndex,toIndex)=>{
+    const item=Array.isArray(matrix[fromIndex])?matrix[fromIndex][toIndex]:null;
+    const seconds=Number(item?.time);
+    const distanceKm=Number(item?.distance);
+    if(!Number.isFinite(seconds)||!Number.isFinite(distanceKm))return null;
+    return {seconds,distanceKm};
+  };
+
+  const entries=orders.map((order,index)=>({order,matrixIndex:index+1}));
+  const remaining=[...entries];
+  const sorted=[];
+  const legDetails=[];
+  let currentIndex=0;
+  let currentLabel=shop.eircode;
+  const priority=remaining.find(x=>x.order.priority===true)||null;
+
+  // Preserve the existing Route Pilot behavior: an explicitly prioritized order is first.
+  // After that, continue nearest-next using Valhalla driving time.
+  if(priority){
+    const leg=cell(currentIndex,priority.matrixIndex);
+    if(!leg)throw new Error("VALHALLA_ROUTE_MISSING");
+    sorted.push({id:priority.order.id,code:priority.order.code,priority:true});
+    legDetails.push({from:currentLabel,code:priority.order.code,minutes:Math.max(1,Math.round(leg.seconds/60)),distanceKm:Number(leg.distanceKm.toFixed(1))});
+    currentIndex=priority.matrixIndex;
+    currentLabel=priority.order.code;
+    remaining.splice(remaining.indexOf(priority),1);
+  }
+
+  while(remaining.length){
+    let bestIndex=-1,bestSeconds=Infinity,bestLeg=null;
+    for(let i=0;i<remaining.length;i++){
+      const leg=cell(currentIndex,remaining[i].matrixIndex);
+      if(leg&&leg.seconds<bestSeconds){bestSeconds=leg.seconds;bestIndex=i;bestLeg=leg;}
+    }
+    if(bestIndex<0)throw new Error("VALHALLA_ROUTE_MISSING");
+    const [chosen]=remaining.splice(bestIndex,1);
+    sorted.push({id:chosen.order.id,code:chosen.order.code,priority:Boolean(chosen.order.priority)});
+    legDetails.push({from:currentLabel,code:chosen.order.code,minutes:Math.max(1,Math.round(bestLeg.seconds/60)),distanceKm:Number(bestLeg.distanceKm.toFixed(1))});
+    currentIndex=chosen.matrixIndex;
+    currentLabel=chosen.order.code;
+  }
+
+  return {
+    route:sorted,
+    routeStats:{
+      deliveryMinutes:null,returnMinutes:null,roundTripMinutes:null,avgDeliveryMinutes:null,deliveryKm:null,roundTripKm:null,
+      method:priority?"Route Pilot priority + nearest-next · Valhalla":"Route Pilot nearest-next · Valhalla",
+      engine:"valhalla",fallback:false,fallbackReason:null,legDetails,
+      apiElements:0,googleElements:0,googleMatrixElements:0,googleMatrixRequests:0,
+      googleGeocodingRequests:usage.geocodingRequests,geocodingCacheHits:usage.geocodingCacheHits,valhallaRequests:usage.valhallaRequests
+    }
+  };
+}
+
+async function googleOneToMany(apiKey,origin,destinations,usage){
+  usage.googleMatrixRequests += 1;
+  usage.googleMatrixElements += destinations.length;
   const body={
     origins:[{waypoint:{address:`${origin}, Ireland`}}],
     destinations:destinations.map(code=>({waypoint:{address:`${code}, Ireland`}})),
     travelMode:"DRIVE"
   };
 
-  const response=await fetch(
-    "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",
-    {
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "X-Goog-Api-Key":apiKey,
-        "X-Goog-FieldMask":"originIndex,destinationIndex,status,condition,distanceMeters,duration"
-      },
-      body:JSON.stringify(body)
-    }
-  );
-
-  let data=null;
-  try{
-    data=await response.json();
-  }catch(e){
-    throw Object.assign(new Error("GOOGLE_ERROR"),{detail:"Invalid Google response"});
-  }
-
+  const response=await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix",{
+    method:"POST",
+    headers:{"Content-Type":"application/json","X-Goog-Api-Key":apiKey,"X-Goog-FieldMask":"originIndex,destinationIndex,status,condition,distanceMeters,duration"},
+    body:JSON.stringify(body)
+  });
+  let data=null;try{data=await response.json()}catch(e){throw Object.assign(new Error("GOOGLE_ERROR"),{detail:"Invalid Google response"});}
   if(!response.ok){
     console.error("Google Routes API error",response.status,data);
-    throw Object.assign(new Error("GOOGLE_ERROR"),{
-      detail:data?.error?.message || `Google status ${response.status}`
-    });
+    throw Object.assign(new Error("GOOGLE_ERROR"),{detail:data?.error?.message||`Google status ${response.status}`});
   }
-
   const rows=Array.isArray(data)?data:[];
   const byIndex=new Map();
-
   for(const item of rows){
     if(item?.destinationIndex===undefined)continue;
-    byIndex.set(Number(item.destinationIndex),{
-      code:destinations[Number(item.destinationIndex)],
-      seconds:durationToSeconds(item.duration),
-      distanceMeters:item.distanceMeters ?? null,
-      condition:item.condition || "UNKNOWN",
-      status:item.status || null
-    });
+    byIndex.set(Number(item.destinationIndex),{code:destinations[Number(item.destinationIndex)],seconds:durationToSeconds(item.duration),distanceMeters:item.distanceMeters??null,condition:item.condition||"UNKNOWN",status:item.status||null});
   }
-
-  return destinations.map((code,i)=>byIndex.get(i) || {
-    code,
-    seconds:null,
-    distanceMeters:null,
-    condition:"UNKNOWN",
-    status:null
-  });
+  return destinations.map((code,i)=>byIndex.get(i)||{code,seconds:null,distanceMeters:null,condition:"UNKNOWN",status:null});
 }
 
-async function buildPlan(shop,apiKey,orders){
+async function buildPlanGoogleFallback(shop,apiKey,orders,usage,fallbackReason){
   const remaining=orders.map(o=>o.code);
   const orderByCode=Object.fromEntries(orders.map(o=>[o.code,o]));
   const sorted=[];
   const legDetails=[];
   let currentOrigin=shop.eircode;
   let currentLabel=shop.eircode;
-  let apiElements=0;
-
-  // Optional manual priority: force exactly one selected order to be delivered first.
-  // After that first stop, continue with the normal nearest-next algorithm.
   const priorityOrder=orders.find(o=>o.priority);
+
   if(priorityOrder){
-    const firstCandidates=await googleOneToMany(apiKey,currentOrigin,[priorityOrder.code]);
-    apiElements += 1;
+    const firstCandidates=await googleOneToMany(apiKey,currentOrigin,[priorityOrder.code],usage);
     const chosen=firstCandidates[0];
-    if(!chosen || chosen.seconds==null || chosen.condition!=="ROUTE_EXISTS"){
-      const err=new Error("GOOGLE_ROUTE_MISSING");
-      err.badCodes=[priorityOrder.code];
-      throw err;
+    if(!chosen||chosen.seconds==null||chosen.condition!=="ROUTE_EXISTS"){
+      const err=new Error("GOOGLE_ROUTE_MISSING");err.badCodes=[priorityOrder.code];throw err;
     }
     sorted.push({id:priorityOrder.id,code:priorityOrder.code,priority:true});
-    legDetails.push({
-      from:currentLabel,
-      code:priorityOrder.code,
-      minutes:Math.max(1,Math.round(chosen.seconds/60)),
-      distanceKm:Number((chosen.distanceMeters/1000).toFixed(1))
-    });
-    currentOrigin=priorityOrder.code;
-    currentLabel=priorityOrder.code;
+    legDetails.push({from:currentLabel,code:priorityOrder.code,minutes:Math.max(1,Math.round(chosen.seconds/60)),distanceKm:Number((chosen.distanceMeters/1000).toFixed(1))});
+    currentOrigin=priorityOrder.code;currentLabel=priorityOrder.code;
     remaining.splice(remaining.indexOf(priorityOrder.code),1);
   }
 
-  // Normal route algorithm: from the current stop, choose the fastest remaining destination.
   while(remaining.length){
-    const candidates=await googleOneToMany(apiKey,currentOrigin,remaining);
-    apiElements += remaining.length;
-
-    const bad=candidates.filter(x=>x.seconds==null || x.condition!=="ROUTE_EXISTS");
-    if(bad.length){
-      const err=new Error("GOOGLE_ROUTE_MISSING");
-      err.badCodes=bad.map(x=>x.code);
-      throw err;
-    }
-
+    const candidates=await googleOneToMany(apiKey,currentOrigin,remaining,usage);
+    const bad=candidates.filter(x=>x.seconds==null||x.condition!=="ROUTE_EXISTS");
+    if(bad.length){const err=new Error("GOOGLE_ROUTE_MISSING");err.badCodes=bad.map(x=>x.code);throw err;}
     candidates.sort((a,b)=>a.seconds-b.seconds);
     const chosen=candidates[0];
     const order=orderByCode[chosen.code];
-
     sorted.push({id:order.id,code:order.code,priority:Boolean(order.priority)});
-    legDetails.push({
-      from:currentLabel,
-      code:chosen.code,
-      minutes:Math.max(1,Math.round(chosen.seconds/60)),
-      distanceKm:Number((chosen.distanceMeters/1000).toFixed(1))
-    });
-
-    currentOrigin=chosen.code;
-    currentLabel=chosen.code;
+    legDetails.push({from:currentLabel,code:chosen.code,minutes:Math.max(1,Math.round(chosen.seconds/60)),distanceKm:Number((chosen.distanceMeters/1000).toFixed(1))});
+    currentOrigin=chosen.code;currentLabel=chosen.code;
     remaining.splice(remaining.indexOf(chosen.code),1);
   }
 
   return {
     route:sorted,
     routeStats:{
-      deliveryMinutes:null,
-      returnMinutes:null,
-      roundTripMinutes:null,
-      avgDeliveryMinutes:null,
-      deliveryKm:null,
-      roundTripKm:null,
-      method:priorityOrder?"Route Pilot priority + nearest-next":"Route Pilot backend nearest-next",
-      legDetails,
-      apiElements,
-      googleElements:apiElements
+      deliveryMinutes:null,returnMinutes:null,roundTripMinutes:null,avgDeliveryMinutes:null,deliveryKm:null,roundTripKm:null,
+      method:priorityOrder?"Route Pilot priority + nearest-next · Google fallback":"Route Pilot nearest-next · Google fallback",
+      engine:"google",fallback:true,fallbackReason,legDetails,
+      apiElements:usage.googleMatrixElements,googleElements:usage.googleMatrixElements,googleMatrixElements:usage.googleMatrixElements,googleMatrixRequests:usage.googleMatrixRequests,
+      googleGeocodingRequests:usage.geocodingRequests,geocodingCacheHits:usage.geocodingCacheHits,valhallaRequests:usage.valhallaRequests
     }
   };
+}
+
+async function buildPlan(shop,apiKey,orders,env,usage){
+  const allCodes=[shop.eircode,...orders.map(o=>o.code)];
+  const geocoded=await Promise.all(allCodes.map(code=>geocodeIrishEircode(apiKey,code,env,usage)));
+  const badCodes=allCodes.filter((code,index)=>!geocoded[index]?.valid);
+  if(badCodes.length){const err=new Error("GOOGLE_ROUTE_MISSING");err.badCodes=badCodes;throw err;}
+  const points=geocoded.map((item,index)=>({code:allCodes[index],lat:item.lat,lon:item.lon}));
+  try{
+    const matrix=await valhallaMatrix(points,env,usage);
+    return buildPlanFromValhallaMatrix(shop,orders,matrix,usage);
+  }catch(e){
+    const reason=e?.message||"VALHALLA_UNAVAILABLE";
+    console.warn("Valhalla unavailable; using Google fallback",reason,e?.detail||"");
+    return buildPlanGoogleFallback(shop,apiKey,orders,usage,`${reason}${e?.detail?` ${e.detail}`:""}`);
+  }
 }
 
 function shopStatus(shopId,env){
@@ -791,14 +898,16 @@ async function handlePlan(request,env){
   const apiKey=apiKeyForShop(env,shopId);
   if(!apiKey)return json({code:"API_KEY_MISSING"},500);
 
+  const usage={geocodingRequests:0,geocodingCacheHits:0,valhallaRequests:0,googleMatrixRequests:0,googleMatrixElements:0};
   try{
-    const invalidCodes=await invalidIrishEircodes(apiKey,orders,env);
-    if(invalidCodes.length)return json({code:"GOOGLE_ROUTE_MISSING",badCodes:invalidCodes},422);
-    const result=await buildPlan(shop,apiKey,orders);
-    await recordGoogleUsage(env,shopId,orders.length,result?.routeStats?.googleElements ?? result?.routeStats?.apiElements ?? 0);
+    const result=await buildPlan(shop,apiKey,orders,env,usage);
+    await recordRoutingUsage(env,shopId,orders.length,usage,result,true,null);
     return json(result);
   }catch(e){
     console.error("Route plan error",e);
+    // Google can bill matrix elements even when the overall plan later fails.
+    // Persist the attempt so Admin usage matches real API consumption more closely.
+    await recordRoutingUsage(env,shopId,orders.length,usage,null,false,e?.message||"PLAN_FAILED");
     if(e?.message==="GOOGLE_ROUTE_MISSING"){
       return json({code:"GOOGLE_ROUTE_MISSING",badCodes:e.badCodes||[]},422);
     }
