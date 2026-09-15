@@ -33,7 +33,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .route-list{margin:12px 0 0;padding:0;list-style:none}.route-list li{padding:11px 0;border-top:1px solid #eceef1;font-size:22px;font-weight:850}.route-list li:first-child{border-top:none}
 .history-item{padding:14px 0;border-top:1px solid #eceef1;cursor:pointer}.history-item:first-child{border-top:none}.history-item:active{opacity:.65}.history-date{font-size:14px;color:var(--muted);font-weight:800}.history-route{font-size:18px;font-weight:850;margin-top:3px;line-height:1.45}.history-detail-route{margin:10px 0 0;padding-left:24px}.history-detail-route li{font-size:20px;font-weight:850;padding:7px 0}.history-tap{font-size:13px;color:var(--muted);font-weight:700;margin-top:4px}
 .footer{text-align:center;color:var(--muted);font-size:13px;padding:4px 8px 0}
-.support-widget{position:fixed;z-index:100;right:0;top:50%;transform:translateY(-50%);display:flex;align-items:center}.support-tab{width:44px;height:142px;min-height:0;padding:10px 8px;border:0;border-radius:14px 0 0 14px;background:#16803a;color:#fff;font-size:13px;font-weight:900;letter-spacing:.08em;writing-mode:vertical-rl;transform:rotate(180deg);box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer}.support-panel{position:absolute;right:52px;top:50%;width:238px;transform:translate(12px,-50%);opacity:0;pointer-events:none;background:#fff;color:#111;border:1px solid #b9e5c8;border-radius:17px;padding:16px;box-shadow:0 12px 34px rgba(0,0,0,.25);transition:opacity .18s ease,transform .18s ease}.support-widget.open .support-panel{opacity:1;pointer-events:auto;transform:translate(0,-50%)}.support-panel-title{font-size:15px;font-weight:900;color:#137333}.support-panel-app{font-size:12px;color:#667085;margin:5px 0 10px}.support-phone{display:block;color:#111;text-decoration:none;font-size:18px;font-weight:900;white-space:nowrap;margin-bottom:10px}.support-copy{width:100%;min-height:38px;border:0;border-radius:10px;background:#e8f7ed;color:#176b37;font-size:12px;font-weight:900;cursor:pointer}.support-close{position:absolute;right:9px;top:8px;width:28px!important;min-height:28px!important;padding:0!important;border:0;background:transparent;color:#667085;font-size:20px;cursor:pointer}@media(max-width:600px){.support-widget{top:54%}.support-panel{right:50px;width:min(238px,calc(100vw - 66px))}.support-tab{width:42px;height:132px;font-size:12px}}
 
 
 .edit-overlay{position:fixed;inset:0;background:rgba(0,0,0,.42);display:flex;align-items:center;justify-content:center;padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));z-index:9999;overflow-y:auto}
@@ -45,6 +44,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 .edit-actions button{flex:1}
 .order-actions{display:flex;gap:8px;align-items:center}
 .edit-mini{border:0;background:#eef2f6;border-radius:16px;padding:14px 16px;font-weight:900;font-size:15px}
+.priority-mini{border:1px solid #f0b429;background:#fff7d6;color:#6b4f00;border-radius:16px;padding:14px 16px;font-weight:900;font-size:14px;white-space:nowrap}.priority-mini.active{background:#f0b429;color:#111}.order.priority-order{background:#fffaf0;border-radius:16px;padding-left:10px;padding-right:10px}
 
 .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
 .location-card{padding:15px;border-color:#cdd9e5;background:#f7faff}.location-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.location-title{font-size:15px;font-weight:900}.location-status{font-size:13px;color:var(--muted);margin-top:4px}.location-toggle{width:auto;min-height:44px;border-radius:12px;padding:10px 14px;font-size:13px;background:#111;color:#fff;white-space:nowrap}@media(max-width:480px){.location-row{align-items:flex-start;flex-direction:column}.location-toggle{width:100%}}
@@ -82,6 +82,7 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
   .order-code{font-size:24px}
   .order-actions{width:100%;justify-content:flex-end}
   .edit-mini{width:auto;min-height:44px;padding:10px 14px;font-size:14px}
+  .priority-mini{min-height:44px;padding:10px 12px;font-size:13px}
   .small-btn{width:48px;min-height:44px;font-size:24px}
   .next-code{font-size:38px;overflow-wrap:anywhere}
   .btn-row{grid-template-columns:1fr}
@@ -332,7 +333,6 @@ button{width:100%;min-height:68px;border:none;border-radius:18px;font-size:23px;
 <div class="footer" data-i18n="savedLocal">Saved locally in this browser.</div>
 <button id="driverLogoutBtn" class="driver-logout hidden" type="button">LOG OUT THIS DRIVER</button>
 </main>
-<aside class="support-widget" aria-label="Live Support"><div class="support-panel"><button class="support-close" type="button" aria-label="Close">×</button><div class="support-panel-title">LIVE SUPPORT</div><div class="support-panel-app">WhatsApp</div><a class="support-phone" href="https://wa.me/353894783513" target="_blank" rel="noopener">+353 (089) 478 3513</a><button class="support-copy" type="button">COPY NUMBER</button></div><button class="support-tab" type="button" aria-expanded="false">LIVE SUPPORT</button></aside>
 
 <div id="editOrderOverlay" class="edit-overlay hidden">
   <div class="edit-box">
@@ -573,14 +573,27 @@ function renderOrders(){
   orders.forEach((order,i)=>{
     const row=document.createElement("div");
     const isInvalid=invalidOrderCodes.has(norm(order.code));
-    row.className=`order${isInvalid?" invalid-order":""}`;
+    const isPriority=Boolean(order.priority);
+    row.className=`order${isInvalid?" invalid-order":""}${isPriority?" priority-order":""}`;
     row.dataset.orderId=String(order.id);
+    const priorityLabel=currentLang()==="zh"?(isPriority?"优先 ✓":"优先配送"):(isPriority?"PRIORITY ✓":"PRIORITY");
     row.innerHTML=`<div style="min-width:52px;font-size:26px;font-weight:1000">#${order.id}</div>
       <div class="order-code">${order.code}</div>
       <div class="order-actions">
+        <button class="priority-mini${isPriority?" active":""}" data-action="priority">${priorityLabel}</button>
         <button class="edit-mini" data-action="edit">${t("edit")}</button>
         <button class="small-btn" data-action="delete">×</button>
       </div>${isInvalid?`<div class="invalid-order-note">${t("invalidEircode")}</div>`:""}`;
+    row.querySelector('[data-action="priority"]').onclick=()=>{
+      const turnOn=!Boolean(order.priority);
+      orders.forEach(o=>o.priority=false);
+      if(turnOn)order.priority=true;
+      route=[];
+      completed=[];
+      activeBatch=null;
+      save();
+      renderOrders();
+    };
     row.querySelector('[data-action="edit"]').onclick=()=>openOrderEditor(order.id,"waiting");
     row.querySelector('[data-action="delete"]').onclick=()=>{
       orders.splice(i,1);
@@ -650,7 +663,7 @@ async function requestBackendPlan(orderList){
     cache:"no-store",
     body:JSON.stringify({
       shopId:"{{SHOP_ID}}",
-      orders:orderList.map(o=>({id:o.id,code:o.code}))
+      orders:orderList.map(o=>({id:o.id,code:o.code,priority:Boolean(o.priority)}))
     })
   });
 
@@ -804,7 +817,8 @@ function showHistoryDetail(h){
       `${h.routeStats.deliveryMinutes ?? "—"} min to finish deliveries · ` +
       `${h.routeStats.returnMinutes ?? "—"} min back to shop · ` +
       `${h.routeStats.roundTripMinutes ?? h.totalMinutes ?? "—"} min round trip · ` +
-      `average drop ${h.routeStats.avgDeliveryMinutes ?? "—"} min`;
+      `average drop ${h.routeStats.avgDeliveryMinutes ?? "—"} min` +
+      (h.routeStats.apiElements!=null ? ` · Google elements ${h.routeStats.apiElements}` : "");
   }else{
     $("historyDetailMeta").textContent=
       h.totalMinutes ? `${h.totalMinutes} min round trip` : "Saved delivery run";
@@ -938,19 +952,19 @@ function renderDelivery(){
   route.forEach((order,i)=>{
     const li=document.createElement("li");
     const done=completed.includes(order.id);
-    li.textContent=`STOP ${i+1} · ORDER #${order.id} · ${order.code}${done?" ✓":""}`;
+    li.textContent=`STOP ${i+1} · ORDER #${order.id} · ${order.code}${order.priority?" · PRIORITY":""}${done?" ✓":""}`;
     if(done)li.style.opacity=".45";
     $("routeList").appendChild(li);
   });
 
   $("routeMeta").textContent=routeStats
-    ? `${routeStats.method || "Route planned"}${routeStats.apiElements!=null ? " · "+routeStats.apiElements+" route elements used" : ""}`
+    ? `${routeStats.method || "Route planned"}${routeStats.apiElements!=null ? " · Google elements used: "+routeStats.apiElements : ""}`
     : "Route saved";
 
   const r=remaining();
   if(!r.length){showReturnToShop();return}
 
-  $("nextCode").innerHTML=`ORDER #${r[0].id}<br><span style="font-size:30px">${r[0].code}</span>`;
+  $("nextCode").innerHTML=`ORDER #${r[0].id}${r[0].priority?" · PRIORITY":""}<br><span style="font-size:30px">${r[0].code}</span>`;
   $("remainingPill").textContent=`${r.length} ${r.length===1?"ORDER":"ORDERS"} LEFT`;
   if(r.length>1){
     $("nextPreview").textContent=`ORDER #${r[1].id} · ${r[1].code}`;
@@ -1150,20 +1164,6 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&ACCESS_MO
 $("driverLogoutBtn").onclick=async()=>{stopLocationSharing();try{await fetch("/api/driver/logout",{method:"POST"})}finally{location.reload()}};
 checkDriverSession();
 if("serviceWorker"in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("service-worker.js").catch(()=>{}));
-</script>
-<script>
-(()=>{
-  const widget=document.querySelector(".support-widget");if(!widget)return;
-  const tab=widget.querySelector(".support-tab"),close=widget.querySelector(".support-close"),copy=widget.querySelector(".support-copy");
-  const setOpen=open=>{widget.classList.toggle("open",open);tab.setAttribute("aria-expanded",String(open))};
-  tab.addEventListener("click",()=>setOpen(!widget.classList.contains("open")));
-  close.addEventListener("click",()=>setOpen(false));
-  copy.addEventListener("click",async()=>{
-    const number="+353 (089) 478 3513";
-    try{await navigator.clipboard.writeText(number)}catch(e){const area=document.createElement("textarea");area.value=number;document.body.appendChild(area);area.select();document.execCommand("copy");area.remove()}
-    const original=copy.textContent;copy.textContent="COPIED";setTimeout(()=>copy.textContent=original,1500);
-  });
-})();
 </script>
 </body>
 </html>

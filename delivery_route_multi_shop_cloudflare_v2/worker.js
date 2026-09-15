@@ -545,8 +545,31 @@ async function buildPlan(shop,apiKey,orders){
   let currentLabel=shop.eircode;
   let apiElements=0;
 
-  // Core route algorithm lives only here on the Worker.
-  // Nearest-next: from the current stop, choose the fastest remaining destination.
+  // Optional manual priority: force exactly one selected order to be delivered first.
+  // After that first stop, continue with the normal nearest-next algorithm.
+  const priorityOrder=orders.find(o=>o.priority);
+  if(priorityOrder){
+    const firstCandidates=await googleOneToMany(apiKey,currentOrigin,[priorityOrder.code]);
+    apiElements += 1;
+    const chosen=firstCandidates[0];
+    if(!chosen || chosen.seconds==null || chosen.condition!=="ROUTE_EXISTS"){
+      const err=new Error("GOOGLE_ROUTE_MISSING");
+      err.badCodes=[priorityOrder.code];
+      throw err;
+    }
+    sorted.push({id:priorityOrder.id,code:priorityOrder.code,priority:true});
+    legDetails.push({
+      from:currentLabel,
+      code:priorityOrder.code,
+      minutes:Math.max(1,Math.round(chosen.seconds/60)),
+      distanceKm:Number((chosen.distanceMeters/1000).toFixed(1))
+    });
+    currentOrigin=priorityOrder.code;
+    currentLabel=priorityOrder.code;
+    remaining.splice(remaining.indexOf(priorityOrder.code),1);
+  }
+
+  // Normal route algorithm: from the current stop, choose the fastest remaining destination.
   while(remaining.length){
     const candidates=await googleOneToMany(apiKey,currentOrigin,remaining);
     apiElements += remaining.length;
@@ -562,7 +585,7 @@ async function buildPlan(shop,apiKey,orders){
     const chosen=candidates[0];
     const order=orderByCode[chosen.code];
 
-    sorted.push({id:order.id,code:order.code});
+    sorted.push({id:order.id,code:order.code,priority:Boolean(order.priority)});
     legDetails.push({
       from:currentLabel,
       code:chosen.code,
@@ -584,13 +607,13 @@ async function buildPlan(shop,apiKey,orders){
       avgDeliveryMinutes:null,
       deliveryKm:null,
       roundTripKm:null,
-      method:"Route Pilot backend nearest-next",
+      method:priorityOrder?"Route Pilot priority + nearest-next":"Route Pilot backend nearest-next",
       legDetails,
-      apiElements
+      apiElements,
+      googleElements:apiElements
     }
   };
 }
-
 
 function shopStatus(shopId,env){
   const id=String(shopId||"").trim();
@@ -689,7 +712,7 @@ async function handlePlan(request,env){
     if(code===shop.eircode)return json({code:"SHOP_AS_ORDER",badCodes:[code]},400);
     if(seen.has(code))return json({code:"DUPLICATE_ORDER",badCodes:[code]},400);
     seen.add(code);
-    orders.push({id,code});
+    orders.push({id,code,priority:Boolean(raw?.priority)});
   }
 
   const apiKey=apiKeyForShop(env,shopId);
