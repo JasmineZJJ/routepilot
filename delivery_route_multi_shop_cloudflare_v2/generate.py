@@ -179,7 +179,7 @@ def main():
             action='<div class="inactive-note">PUBLIC SITE DISABLED</div>'
 
         shop_cards.append(f"""
-        <article class="shop-card" data-shop-id="{safe_sid}" data-search="{search_text}" data-status="{status}">
+        <article class="shop-card" data-search="{search_text}" data-status="{status}">
           <div class="card-top">
             <div class="shop-id">{safe_sid}</div>
             <div class="status {status}">{status.upper()}</div>
@@ -189,7 +189,6 @@ def main():
           <div class="slug">/{safe_site}/</div>
           <div class="driver-limit">Driver slots: {max_driver_slots}</div>
           <div class="manager-code-row">Manager Code: <strong class="manager-code-value" data-shop-id="{safe_sid}">LOADING…</strong> <button class="show-code-btn" type="button" data-shop-id="{safe_sid}">SHOW</button></div>
-          <div class="routing-usage">Routing 30d: <strong class="usage-engine">—</strong> · <span class="usage-geo">—</span> geocodes · <span class="usage-elements">—</span> Google elements</div>
           {action}
         </article>
         """)
@@ -223,7 +222,7 @@ h1{{margin:0;font-size:34px;letter-spacing:-.03em}}
 h2{{font-size:20px;margin:0 0 8px}}
 .meta{{font-size:15px;color:#555;margin-bottom:6px}}
 .slug{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:#888;margin-bottom:20px;word-break:break-all}}
-.driver-limit,.manager-code-row,.routing-usage{{font-size:13px;color:#555;margin:8px 0}}.manager-code-value{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#111}}.show-code-btn{{border:0;background:#eef0f3;border-radius:7px;padding:5px 8px;font-size:10px;font-weight:900;cursor:pointer}}
+.driver-limit,.manager-code-row{{font-size:13px;color:#555;margin:8px 0}}.manager-code-value{{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#111}}.show-code-btn{{border:0;background:#eef0f3;border-radius:7px;padding:5px 8px;font-size:10px;font-weight:900;cursor:pointer}}
 .open-btn{{display:block;text-align:center;text-decoration:none;background:#111;color:#fff;padding:13px 16px;border-radius:12px;font-size:13px;font-weight:800}}
 .open-btn:hover{{opacity:.88}}
 .actions{{display:grid;gap:8px}}
@@ -334,25 +333,7 @@ document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click"
     btn.textContent=original;
   }}
 }}));
-async function loadRoutingUsage(){{
-  try{{
-    const response=await fetch("/admin/api/routing-usage?days=30",{{cache:"no-store"}});
-    const data=await response.json();
-    if(!response.ok)throw new Error(data.code||"Could not load routing usage");
-    const byShop=Object.fromEntries((data.shops||[]).map(row=>[row.shop_id,row]));
-    cards.forEach(card=>{{
-      const row=byShop[card.dataset.shopId]||{{}};
-      const valhalla=Number(row.valhalla_plans||0),fallback=Number(row.google_fallback_plans||0);
-      card.querySelector(".usage-engine").textContent=`${{valhalla}} Valhalla / ${{fallback}} fallback`;
-      card.querySelector(".usage-geo").textContent=Number(row.geocoding_requests||0).toLocaleString();
-      card.querySelector(".usage-elements").textContent=Number(row.google_matrix_elements||0).toLocaleString();
-    }});
-  }}catch(error){{
-    document.querySelectorAll(".routing-usage").forEach(el=>el.textContent="Routing usage unavailable");
-  }}
-}}
 loadManagerCodes();
-loadRoutingUsage();
 </script>
 </body>
 </html>
