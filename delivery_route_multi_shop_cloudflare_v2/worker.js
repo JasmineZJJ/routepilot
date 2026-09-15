@@ -85,6 +85,79 @@ function requireAuthStorage(env){
   if(!env.AUTH_SIGNING_SECRET)throw new Error("AUTH_SIGNING_SECRET_MISSING");
 }
 
+async function recordGoogleUsage(env,shopId,orderCount,elements){
+  if(!env.ROUTEPILOT_DB)return;
+  const now=new Date();
+  const createdAt=now.toISOString();
+  const usageDay=createdAt.slice(0,10);
+  try{
+    await env.ROUTEPILOT_DB.prepare(`INSERT INTO routing_usage (created_at,usage_day,shop_id,order_count,engine,fallback,fallback_reason,geocoding_requests,geocoding_cache_hits,valhalla_requests,google_matrix_requests,google_matrix_elements,success) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .bind(createdAt,usageDay,shopId,Number(orderCount||0),"google",0,null,0,0,0,Number(orderCount||0),Number(elements||0),1).run();
+  }catch(e){
+    console.error("Routing usage write failed",e?.message||e);
+  }
+}
+
+function isoDayOffset(daysAgo){
+  const d=new Date();
+  d.setUTCDate(d.getUTCDate()-daysAgo);
+  return d.toISOString().slice(0,10);
+}
+
+async function handleAdminGoogleUsage(env){
+  if(!env.ROUTEPILOT_DB)return json({code:"ROUTEPILOT_DB_MISSING"},500);
+  const today=isoDayOffset(0);
+  const day7=isoDayOffset(6);
+  const day30=isoDayOffset(29);
+  try{
+    const total=await env.ROUTEPILOT_DB.prepare(`
+      SELECT
+        COALESCE(SUM(CASE WHEN usage_day=? THEN google_matrix_elements ELSE 0 END),0) AS today_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN google_matrix_elements ELSE 0 END),0) AS d7_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN google_matrix_elements ELSE 0 END),0) AS d30_elements,
+        COALESCE(SUM(google_matrix_elements),0) AS all_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN 1 ELSE 0 END),0) AS d30_plans,
+        COALESCE(COUNT(*),0) AS all_plans
+      FROM routing_usage WHERE success=1
+    `).bind(today,day7,day30,day30).first();
+
+    const byShopResult=await env.ROUTEPILOT_DB.prepare(`
+      SELECT shop_id,
+        COALESCE(SUM(CASE WHEN usage_day=? THEN google_matrix_elements ELSE 0 END),0) AS today_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN google_matrix_elements ELSE 0 END),0) AS d7_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN google_matrix_elements ELSE 0 END),0) AS d30_elements,
+        COALESCE(SUM(google_matrix_elements),0) AS all_elements,
+        COALESCE(SUM(CASE WHEN usage_day>=? THEN 1 ELSE 0 END),0) AS d30_plans
+      FROM routing_usage WHERE success=1
+      GROUP BY shop_id ORDER BY d30_elements DESC, shop_id ASC
+    `).bind(today,day7,day30,day30).all();
+
+    const d30Elements=Number(total?.d30_elements||0);
+    const d30Plans=Number(total?.d30_plans||0);
+    return json({
+      generatedAt:new Date().toISOString(),
+      today:Number(total?.today_elements||0),
+      last7Days:Number(total?.d7_elements||0),
+      last30Days:d30Elements,
+      allTime:Number(total?.all_elements||0),
+      last30DaysPlans:d30Plans,
+      allTimePlans:Number(total?.all_plans||0),
+      avgElementsPerPlan30d:d30Plans?Number((d30Elements/d30Plans).toFixed(1)):0,
+      shops:(byShopResult?.results||[]).map(row=>({
+        shopId:row.shop_id,
+        today:Number(row.today_elements||0),
+        last7Days:Number(row.d7_elements||0),
+        last30Days:Number(row.d30_elements||0),
+        allTime:Number(row.all_elements||0),
+        last30DaysPlans:Number(row.d30_plans||0)
+      }))
+    });
+  }catch(e){
+    console.error("Google usage read failed",e?.message||e);
+    return json({code:"GOOGLE_USAGE_UNAVAILABLE",detail:e?.message||""},500);
+  }
+}
+
 function parseJsonArray(value){
   if(!value)return [];
   try{const parsed=JSON.parse(value);return Array.isArray(parsed)?parsed:[]}catch(e){return []}
@@ -722,6 +795,7 @@ async function handlePlan(request,env){
     const invalidCodes=await invalidIrishEircodes(apiKey,orders,env);
     if(invalidCodes.length)return json({code:"GOOGLE_ROUTE_MISSING",badCodes:invalidCodes},422);
     const result=await buildPlan(shop,apiKey,orders);
+    await recordGoogleUsage(env,shopId,orders.length,result?.routeStats?.googleElements ?? result?.routeStats?.apiElements ?? 0);
     return json(result);
   }catch(e){
     console.error("Route plan error",e);
@@ -772,6 +846,11 @@ export default {
     if(url.pathname.startsWith("/api/manager/")){
       if(!["GET","POST"].includes(request.method))return json({code:"METHOD_NOT_ALLOWED"},405);
       return handleManagerApi(request,env,url);
+    }
+
+    if(url.pathname==="/admin/api/google-usage"){
+      if(request.method!=="GET")return json({code:"METHOD_NOT_ALLOWED"},405);
+      return handleAdminGoogleUsage(env);
     }
 
     if(url.pathname==="/admin/api/manager-code" || url.pathname==="/admin/api/manager-codes"){

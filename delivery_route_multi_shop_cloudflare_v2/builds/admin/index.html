@@ -15,6 +15,15 @@ h1{margin:0;font-size:34px;letter-spacing:-.03em}
 .search{width:100%;padding:15px 17px;border:1px solid #d8dbe0;border-radius:14px;background:#fff;font-size:16px;outline:none;margin-bottom:12px}
 .search:focus{border-color:#999}
 .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:22px}
+.usage-panel{background:#111;color:#fff;border-radius:18px;padding:20px;margin-bottom:18px}
+.usage-title{font-size:12px;font-weight:900;letter-spacing:.12em;color:#bbb;margin-bottom:14px}
+.usage-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.usage-stat{background:#1d1d1f;border:1px solid #303034;border-radius:13px;padding:13px}
+.usage-label{font-size:10px;font-weight:800;color:#aaa;text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px}
+.usage-value{font-size:24px;font-weight:900;letter-spacing:-.03em}
+.usage-note{font-size:11px;color:#999;margin-top:10px}
+.usage-row{font-size:13px;color:#555;margin:8px 0}
+@media(max-width:760px){.usage-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .filter-btn{border:1px solid #d8dbe0;background:#fff;border-radius:999px;padding:8px 13px;font-size:12px;font-weight:800;cursor:pointer}
 .filter-btn.active{background:#111;color:#fff;border-color:#111}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
@@ -49,6 +58,18 @@ h2{font-size:20px;margin:0 0 8px}
     <div class="count"><span id="visibleCount">3</span> of 3 shops · 3 active</div>
   </div>
 
+  <section class="usage-panel" aria-label="Google usage summary">
+    <div class="usage-title">GOOGLE ROUTE MATRIX USAGE</div>
+    <div class="usage-grid">
+      <div class="usage-stat"><div class="usage-label">Today</div><div class="usage-value" id="googleToday">—</div></div>
+      <div class="usage-stat"><div class="usage-label">Last 7 days</div><div class="usage-value" id="google7d">—</div></div>
+      <div class="usage-stat"><div class="usage-label">Last 30 days</div><div class="usage-value" id="google30d">—</div></div>
+      <div class="usage-stat"><div class="usage-label">All time</div><div class="usage-value" id="googleAll">—</div></div>
+      <div class="usage-stat"><div class="usage-label">30d avg / plan</div><div class="usage-value" id="googleAvg">—</div></div>
+    </div>
+    <div class="usage-note" id="googleUsageNote">Recorded Route Pilot planning elements. Updates after each successful plan.</div>
+  </section>
+
   <input id="shopSearch" class="search" type="search" placeholder="Search shop name, Shop ID, Eircode or site name…" autocomplete="off">
 
   <div class="filters">
@@ -59,7 +80,7 @@ h2{font-size:20px;margin:0 0 8px}
 
   <section id="shopGrid" class="grid">
     
-        <article class="shop-card" data-search="test01 home k78 fy01 homesweethome" data-status="active">
+        <article class="shop-card" data-shop-id="TEST01" data-search="test01 home k78 fy01 homesweethome" data-status="active">
           <div class="card-top">
             <div class="shop-id">TEST01</div>
             <div class="status active">ACTIVE</div>
@@ -68,6 +89,7 @@ h2{font-size:20px;margin:0 0 8px}
           <div class="meta">K78 FY01</div>
           <div class="slug">/homesweethome/</div>
           <div class="driver-limit">Driver slots: 5</div>
+          <div class="usage-row">Google elements (30d): <strong class="shop-google-30d" data-shop-id="TEST01">—</strong></div>
           <div class="manager-code-row">Manager Code: <strong class="manager-code-value" data-shop-id="TEST01">LOADING…</strong> <button class="show-code-btn" type="button" data-shop-id="TEST01">SHOW</button></div>
           <div class="actions">
               <a class="open-btn" href="/homesweethome/" target="_blank" rel="noopener">OPEN SHOP</a>
@@ -76,7 +98,7 @@ h2{font-size:20px;margin:0 0 8px}
             </div>
         </article>
         
-        <article class="shop-card" data-search="s0001 thai station sallins w91 x6f7 thaistation-sallins" data-status="active">
+        <article class="shop-card" data-shop-id="S0001" data-search="s0001 thai station sallins w91 x6f7 thaistation-sallins" data-status="active">
           <div class="card-top">
             <div class="shop-id">S0001</div>
             <div class="status active">ACTIVE</div>
@@ -85,6 +107,7 @@ h2{font-size:20px;margin:0 0 8px}
           <div class="meta">W91 X6F7</div>
           <div class="slug">/thaistation-sallins/</div>
           <div class="driver-limit">Driver slots: 5</div>
+          <div class="usage-row">Google elements (30d): <strong class="shop-google-30d" data-shop-id="S0001">—</strong></div>
           <div class="manager-code-row">Manager Code: <strong class="manager-code-value" data-shop-id="S0001">LOADING…</strong> <button class="show-code-btn" type="button" data-shop-id="S0001">SHOW</button></div>
           <div class="actions">
               <a class="open-btn" href="/thaistation-sallins/" target="_blank" rel="noopener">OPEN SHOP</a>
@@ -93,7 +116,7 @@ h2{font-size:20px;margin:0 0 8px}
             </div>
         </article>
         
-        <article class="shop-card" data-search="s0002 thai station kildare r51 k573 thaistation-kildare" data-status="active">
+        <article class="shop-card" data-shop-id="S0002" data-search="s0002 thai station kildare r51 k573 thaistation-kildare" data-status="active">
           <div class="card-top">
             <div class="shop-id">S0002</div>
             <div class="status active">ACTIVE</div>
@@ -102,6 +125,7 @@ h2{font-size:20px;margin:0 0 8px}
           <div class="meta">R51 K573</div>
           <div class="slug">/thaistation-kildare/</div>
           <div class="driver-limit">Driver slots: 5</div>
+          <div class="usage-row">Google elements (30d): <strong class="shop-google-30d" data-shop-id="S0002">—</strong></div>
           <div class="manager-code-row">Manager Code: <strong class="manager-code-value" data-shop-id="S0002">LOADING…</strong> <button class="show-code-btn" type="button" data-shop-id="S0002">SHOW</button></div>
           <div class="actions">
               <a class="open-btn" href="/thaistation-kildare/" target="_blank" rel="noopener">OPEN SHOP</a>
@@ -155,6 +179,28 @@ function renderManagerCode(shopId,show=false){
 
 document.querySelectorAll(".show-code-btn").forEach(btn=>btn.addEventListener("click",()=>renderManagerCode(btn.dataset.shopId,btn.dataset.visible!=="true")));
 
+async function loadGoogleUsage(){
+  const fmt=value=>Number(value||0).toLocaleString();
+  try{
+    const response=await fetch("/admin/api/google-usage",{cache:"no-store"});
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.code||"Could not load usage");
+    document.getElementById("googleToday").textContent=fmt(data.today);
+    document.getElementById("google7d").textContent=fmt(data.last7Days);
+    document.getElementById("google30d").textContent=fmt(data.last30Days);
+    document.getElementById("googleAll").textContent=fmt(data.allTime);
+    document.getElementById("googleAvg").textContent=Number(data.avgElementsPerPlan30d||0).toFixed(1);
+    document.getElementById("googleUsageNote").textContent=`${fmt(data.last30DaysPlans)} plans in the last 30 days · recorded Google Matrix elements`;
+    const byShop=Object.fromEntries((data.shops||[]).map(row=>[row.shopId,row]));
+    document.querySelectorAll(".shop-google-30d").forEach(el=>{
+      el.textContent=fmt(byShop[el.dataset.shopId]?.last30Days||0);
+    });
+  }catch(error){
+    document.getElementById("googleUsageNote").textContent="Usage statistics unavailable. Check the routing_usage D1 table.";
+    document.querySelectorAll(".shop-google-30d").forEach(el=>el.textContent="UNAVAILABLE");
+  }
+}
+
 async function loadManagerCodes(){
   try{
     const response=await fetch("/admin/api/manager-codes",{cache:"no-store"});
@@ -189,6 +235,7 @@ document.querySelectorAll(".code-btn").forEach(btn=>btn.addEventListener("click"
     btn.textContent=original;
   }
 }));
+loadGoogleUsage();
 loadManagerCodes();
 </script>
 </body>
